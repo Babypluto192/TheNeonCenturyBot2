@@ -1,6 +1,7 @@
 package main
 
 import (
+	"TheNeonCenturyBot2/buttons"
 	"TheNeonCenturyBot2/cogs"
 	"TheNeonCenturyBot2/storage"
 	"context"
@@ -93,6 +94,7 @@ func LoadCogs(discord *discordgo.Session, db *gorm.DB, ai *genai.Client, clients
 	discord.AddHandler(cogs.UnBanUser(db))
 	discord.AddHandler(cogs.Ask(db, ai, clients))
 	discord.AddHandler(cogs.CleanHistory(db))
+	discord.AddHandler(buttons.BanButton(db))
 
 	log.Println("Loaded Cogs")
 }

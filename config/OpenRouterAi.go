@@ -21,9 +21,9 @@ var (
 func GenerateResponse(guildId, question string, clients []*openrouter.Client) string {
 	prompt := TNCBotPrompt
 
-	//if IsDevServer(guildId) {
-	//	prompt = TNCBotPromptDevServer
-	//}
+	if IsDevServer(guildId) {
+		prompt = TNCBotPromptDevServer
+	}
 
 	doc, err := LoadDocument()
 	if err != nil {
@@ -54,7 +54,7 @@ func GenerateResponse(guildId, question string, clients []*openrouter.Client) st
 			idx := (startIdx + i) % len(clients)
 			client := clients[idx]
 
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 
 			resp, err := client.CreateChatCompletion(ctx, req)
 			cancel()

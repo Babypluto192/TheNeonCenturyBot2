@@ -69,6 +69,7 @@ func BanUser(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCreate)
 			}
 
 			d.ChannelMessageSend(m.ChannelID, "User has been banned.")
+			d.ChannelMessageSend(config.LogChannelId, m.Author.Username+" banned user"+"<@"+targetID+">")
 		}
 	}
 

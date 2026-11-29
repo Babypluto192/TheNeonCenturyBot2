@@ -80,7 +80,16 @@ func UnBanUser(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCreat
 				return
 			}
 
+			err = storage.CleanUserQuestionsHistory(db, targetID)
+			if err != nil {
+				log.Println(err)
+				d.ChannelMessageSend(m.ChannelID, "User has been unbanned, but history wasn't cleared.")
+				return
+			}
+
 			d.ChannelMessageSend(m.ChannelID, "User has been unbanned.")
+			d.ChannelMessageSend(config.LogChannelId, m.Author.Username+" unbanned user "+"<@"+targetID+">")
+
 		}
 	}
 

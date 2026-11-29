@@ -51,11 +51,26 @@ func Ask(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(*disc
 			return
 		}
 
+		d.ChannelMessageSendComplex(config.LogChannelId, &discordgo.MessageSend{
+			Content: m.Author.Username + " asks " + question,
+			Components: []discordgo.MessageComponent{
+				discordgo.ActionsRow{
+					Components: []discordgo.MessageComponent{
+						discordgo.Button{
+							CustomID: "ban_button:" + m.Author.ID,
+							Label:    "Ban this User",
+							Style:    discordgo.DangerButton,
+						},
+					},
+				},
+			},
+		})
+
 		if !Filters.CreateUserFilter(db, m.ChannelID, d, m.Author.ID) {
 			return
 		}
 
-		if !Filters.AutoBanFilter(db, m.ChannelID, d, m.Author.ID) {
+		if !Filters.AutoBanFilter(db, m.ChannelID, d, m.Author.ID, m.GuildID) {
 			return
 		}
 
