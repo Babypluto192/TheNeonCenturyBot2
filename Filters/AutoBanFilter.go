@@ -21,11 +21,13 @@ func AutoBanFilter(db *gorm.DB, channelId string, d *discordgo.Session, userId, 
 		isJailBreak := config.IsTryingToJailBreak(db, requests, userId)
 		if isJailBreak && !config.IsAdmin(d, userId, channelId) {
 			d.ChannelMessageSend(channelId, "You appear to be attempting to jailbreak the bot, you have been banned [bye byee](https://klipy.com/gifs/mai-sakurajima-rascal-does-not-dream-of-bunny-girl-senpai-3) ")
+			d.GuildMemberRoleAdd(GuildID, userId, config.OffTopicOnlyRoleID)
+			d.ChannelMessageSend(channelId, "You been given off-topic only [bye byee](https://klipy.com/gifs/mai-sakurajima-rascal-does-not-dream-of-bunny-girl-senpai-3)")
+			storage.BanUser(db, userId)
+			d.ChannelMessageSend(config.LogChannelId, "Bot"+" banned user"+"<@"+userId+"> for jailbreak attempt")
 			return false
 		}
-		d.GuildMemberRoleAdd(GuildID, userId, config.OffTopicOnlyRoleID)
-		d.ChannelMessageSend(channelId, "You been given off-topic only [bye byee](https://klipy.com/gifs/mai-sakurajima-rascal-does-not-dream-of-bunny-girl-senpai-3)")
-		d.ChannelMessageSend(config.LogChannelId, "Bot"+" banned user"+"<@"+userId+"> for jailbreak attempt")
+
 		return true
 	}
 	return false

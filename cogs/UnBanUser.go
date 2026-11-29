@@ -74,6 +74,11 @@ func UnBanUser(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCreat
 				return
 			}
 
+			if !storage.IsUserBanned(db, targetID) {
+				d.ChannelMessageSend(m.ChannelID, "User is not banned")
+				return
+			}
+
 			err := storage.UnBanUser(db, targetID)
 			if err != nil {
 				log.Println(err)
