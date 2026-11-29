@@ -1,6 +1,6 @@
 package config
 
-const CommandPrefix = ">"
+const CommandPrefix = "!!"
 const CommandHelp = "help"
 const CommandAllowChannelNew = "allow_channel"
 const CommandDisallowChannelNew = "disallow_channel"
@@ -59,6 +59,7 @@ STYLE & FORMATTING RULES (MANDATORY):
 
 REASONING RULES:
 1. You can answer non related questions, but if question somehow related to lore answer about it
+2. Don't ping people, don't type user ids
 `
 const firstModel = "baidu/ernie-5.5-flash-preview:free"
 const secondModel = "particle-ai/particle-1:free"

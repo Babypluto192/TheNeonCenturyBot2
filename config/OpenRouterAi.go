@@ -30,12 +30,9 @@ func GenerateResponse(guildId, question string, clients []*openrouter.Client) st
 		return "Something went wrong, Sorry!"
 	}
 
-	effort := "low"
 	req := openrouter.ChatCompletionRequest{
+		Model:       "openrouter/free",
 		Temperature: 0.2,
-		Reasoning: &openrouter.ChatCompletionReasoning{
-			Effort: &effort,
-		},
 		Messages: []openrouter.ChatCompletionMessage{
 			openrouter.SystemMessage(prompt + "\n\n=== DOCUMENT === \n\n" + doc),
 			openrouter.UserMessage(question),
@@ -46,37 +43,32 @@ func GenerateResponse(guildId, question string, clients []*openrouter.Client) st
 	startIdx := activeIdx
 	keyMu.Unlock()
 
-	models := []string{firstModel, secondModel}
+	for i := range clients {
+		idx := (startIdx + i) % len(clients)
+		client := clients[idx]
 
-	for _, model := range models {
-		req.Model = model
-		for i := range clients {
-			idx := (startIdx + i) % len(clients)
-			client := clients[idx]
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 
-			ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+		resp, err := client.CreateChatCompletion(ctx, req)
+		cancel()
 
-			resp, err := client.CreateChatCompletion(ctx, req)
-			cancel()
-
-			if err == nil && len(resp.Choices) > 0 {
-				answer := thinkRe.ReplaceAllString(resp.Choices[0].Message.Content.Text, "")
-				answer = strings.TrimSpace(answer)
-				if answer != "" {
-					log.Printf("[OK] model=%s key#%d", model, idx+1)
-					keyMu.Lock()
-					activeIdx = idx
-					keyMu.Unlock()
-					return answer
-				}
+		if err == nil && len(resp.Choices) > 0 {
+			answer := thinkRe.ReplaceAllString(resp.Choices[0].Message.Content.Text, "")
+			answer = strings.TrimSpace(answer)
+			if answer != "" {
+				log.Printf("[OK] model=%s key#%d", resp.Model, idx+1)
+				keyMu.Lock()
+				activeIdx = idx
+				keyMu.Unlock()
+				return answer
 			}
-
-			log.Println("OpenRouter key error:", idx+1, err)
-			if errors.Is(err, context.DeadlineExceeded) {
-				break
-			}
-
 		}
+
+		log.Println("OpenRouter key error:", idx+1, err)
+		if errors.Is(err, context.DeadlineExceeded) {
+			break
+		}
+
 	}
 
 	return "Something went wrong, Sorry, contact devs"
