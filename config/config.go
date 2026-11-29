@@ -60,7 +60,7 @@ STYLE & FORMATTING RULES (MANDATORY):
 REASONING RULES:
 1. You can answer non related questions, but if question somehow related to lore answer about it
 `
-const firstModel = "liquid/lfm-3-1.7b:free"
-const secondModel = "recursive/flint-v1.0:free"
+const firstModel = "baidu/ernie-5.5-flash-preview:free"
+const secondModel = "particle-ai/particle-1:free"
 const OffTopicOnlyRoleID = "1559592703652528150"
 const LogChannelId = "1576587780631433409"
