@@ -13,9 +13,13 @@ func CreateUserFilter(db *gorm.DB, channelId string, d *discordgo.Session, userI
 		isAdmin := config.IsAdmin(d, userId, channelId)
 		err := storage.AddUser(db, userId, false, isAdmin)
 		if err != nil {
-			d.ChannelMessageSend(channelId, "Error while saving user to db, please contact devs")
+			_, err2 := d.ChannelMessageSend(channelId, "Error while saving user to db, please contact devs")
+			if err2 != nil {
+				return false
+			}
 			return false
 		}
+		return true
 	}
 	return true
 }

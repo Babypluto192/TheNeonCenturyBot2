@@ -1,35 +1,87 @@
 package cogs
 
 import (
+	"TheNeonCenturyBot2/Filters"
 	"TheNeonCenturyBot2/config"
+	"fmt"
+	"log"
 	"strings"
 
 	"github.com/bwmarrin/discordgo"
 )
 
+func Format(cmd *discordgo.ApplicationCommand) string {
+	var b strings.Builder
+
+	b.WriteString("`/")
+	b.WriteString(cmd.Name)
+
+	for _, opt := range cmd.Options {
+		if opt.Required {
+			fmt.Fprintf(&b, " <%s>", opt.Name)
+		} else {
+			fmt.Fprintf(&b, " [%s]", opt.Name)
+		}
+	}
+
+	b.WriteString("`")
+	if cmd.Description != "" {
+		b.WriteString(" - ")
+		b.WriteString(cmd.Description)
+	}
+	return b.String()
+}
+
+func HelpEmbed(d *discordgo.Session, isAdmin bool) *discordgo.MessageEmbed {
+	var userComands, adminComands []string
+
+	for _, cmd := range config.SlashCommands {
+		command := Format(cmd)
+		if cmd.DefaultMemberPermissions != nil {
+			adminComands = append(adminComands, command)
+		} else {
+			userComands = append(userComands, command)
+		}
+	}
+
+	fields := []*discordgo.MessageEmbedField{}
+
+	if len(userComands) > 0 {
+		fields = append(fields, &discordgo.MessageEmbedField{
+			Name:  "Commands",
+			Value: strings.Join(userComands, "\n"),
+		})
+	}
+
+	if isAdmin && len(adminComands) > 0 {
+		fields = append(fields, &discordgo.MessageEmbedField{
+			Name:  "Admin Commands",
+			Value: strings.Join(adminComands, "\n"),
+		})
+	}
+
+	return &discordgo.MessageEmbed{
+		Title:       d.State.User.Username,
+		Description: fmt.Sprintf("Use `/` slash commands or `%s` prefix, if arg is in <> it's required to be filled, if it's in [] it's optional", config.CommandPrefix),
+		Color:       0x5b209a,
+		Fields:      fields,
+		Thumbnail: &discordgo.MessageEmbedThumbnail{
+			URL: d.State.User.AvatarURL(""),
+		},
+	}
+}
+
 func Help(d *discordgo.Session, m *discordgo.MessageCreate) {
-	if m.Author.ID == d.State.User.ID {
+	if !Filters.AntiBotFilter(d, m.Author.ID) {
 		return
 	}
 
 	if strings.HasPrefix(m.Content, config.CommandPrefix+config.CommandHelp) {
 
-		if config.IsAdmin(d, m.Author.ID, m.ChannelID) {
-
-			d.ChannelMessageSendEmbed(m.ChannelID, &discordgo.MessageEmbed{
-				Title:       d.State.User.Username,
-				Description: "Prefix for all commands is " + config.CommandPrefix + "\n" + " Current commands : " + "`" + config.CommandHelp + "`" + ", `" + config.CommandAsk + "`" + "\n Admin commands: " + "`" + config.CommandAllowChannelNew + "`" + ", " + "`" + config.CommandDisallowChannelNew + "`" + ", `" + config.CommandUnbanUser + "`" + ", `" + config.CommandBanUser + "`" + ", `" + config.CommandCleanHistory + "`",
-				Color:       0x5b209a,
-			})
-			return
+		isAdmin := config.IsAdmin(d, m.Author.ID, m.ChannelID)
+		if _, err := d.ChannelMessageSendEmbed(m.ChannelID, HelpEmbed(d, isAdmin)); err == nil {
+			log.Println("Send Help Embed")
 		}
-
-		d.ChannelMessageSendEmbed(m.ChannelID, &discordgo.MessageEmbed{
-			Title:       d.State.User.Username,
-			Description: "Prefix for all commands is " + config.CommandPrefix + " Current commands : `" + config.CommandHelp + "`, `" + config.CommandAsk + "`",
-			Color:       0x5b209a,
-		})
-		return
 	}
 
 }

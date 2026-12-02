@@ -40,7 +40,11 @@ func UnBanUser(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCreat
 		if strings.HasPrefix(m.Content, config.CommandPrefix+config.CommandUnbanUser) {
 			args := strings.Fields(m.Content)
 			if len(args) < 2 {
-				d.ChannelMessageSend(m.ChannelID, "Wrong number of arguments use >unban userid or >unban @UserPing")
+				_, err := d.ChannelMessageSend(m.ChannelID, "Wrong number of arguments use >unban userid or >unban @UserPing")
+				if err != nil {
+					log.Println(err)
+					return
+				}
 				return
 			}
 			if !Filters.IsAdminFilter(m.ChannelID, d, m.Author.ID) {
@@ -53,30 +57,62 @@ func UnBanUser(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCreat
 
 			targetID, ok := ParseUserId(args[1])
 			if !ok {
-				d.ChannelMessageSend(m.ChannelID, "Wrong user id.")
+				_, err := d.ChannelMessageSend(m.ChannelID, "Wrong user id.")
+				if err != nil {
+					log.Println(err)
+					return
+				}
 				return
 			}
 			if targetID == m.Author.ID {
-				d.ChannelMessageSend(m.ChannelID, "You can't unban yourself [baka](https://klipy.com/gifs/nanami-aoyama-nanami).")
+				_, err := d.ChannelMessageSend(m.ChannelID, "You can't unban yourself [baka](https://klipy.com/gifs/nanami-aoyama-nanami).")
+				if err != nil {
+					log.Println(err)
+					return
+				}
 				return
 			}
 			if targetID == d.State.User.ID {
-				d.ChannelMessageSend(m.ChannelID, "You can't unban the bot.")
+				_, err := d.ChannelMessageSend(m.ChannelID, "You can't unban the bot.")
+				if err != nil {
+					log.Println(err)
+					return
+				}
 				return
 			}
 
 			if _, err := d.User(targetID); err != nil {
-				d.ChannelMessageSend(m.ChannelID, "This user probably doesn't exists lol")
+				_, err2 := d.ChannelMessageSend(m.ChannelID, "This user probably doesn't exists lol")
+				if err2 != nil {
+					log.Println(err2)
+					return
+				}
 				return
 			}
 			if !storage.IsUserExist(db, targetID) {
-				d.ChannelMessageSend(m.ChannelID, "You are not banned")
+				_, err := d.ChannelMessageSend(m.ChannelID, "User are not banned")
+				if err != nil {
+					log.Println(err)
+					return
+				}
 				return
 			}
 
 			if !storage.IsUserBanned(db, targetID) {
-				d.ChannelMessageSend(m.ChannelID, "User is not banned")
+				_, err := d.ChannelMessageSend(m.ChannelID, "User is not banned")
+				if err != nil {
+					log.Println(err)
+					return
+				}
 				return
+			}
+
+			if config.IsAdmin(d, targetID, m.ChannelID) {
+				_, err := d.ChannelMessageSend(m.ChannelID, "You can't unban admins [baka](https://klipy.com/gifs/nanami-aoyama-nanami)")
+				if err != nil {
+					log.Println(err)
+					return
+				}
 			}
 
 			err := storage.UnBanUser(db, targetID)
@@ -85,15 +121,27 @@ func UnBanUser(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCreat
 				return
 			}
 
-			err = storage.CleanUserQuestionsHistory(db, targetID)
+			//err = storage.CleanUserViolations(db, targetID)
 			if err != nil {
 				log.Println(err)
-				d.ChannelMessageSend(m.ChannelID, "User has been unbanned, but history wasn't cleared.")
+				_, err2 := d.ChannelMessageSend(m.ChannelID, "User has been unbanned, but history wasn't cleared.")
+				if err2 != nil {
+					log.Println(err2)
+					return
+				}
 				return
 			}
 
-			d.ChannelMessageSend(m.ChannelID, "User has been unbanned.")
-			d.ChannelMessageSend(config.LogChannelId, m.Author.Username+" unbanned user "+"<@"+targetID+">")
+			_, err = d.ChannelMessageSend(m.ChannelID, "User has been unbanned.")
+			if err != nil {
+				log.Println(err)
+				return
+			}
+			_, err = d.ChannelMessageSend(config.LogChannelId, m.Author.Username+" unbanned user "+"<@"+targetID+">")
+			if err != nil {
+				log.Println(err)
+				return
+			}
 
 		}
 	}

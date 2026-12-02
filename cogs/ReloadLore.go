@@ -3,7 +3,6 @@ package cogs
 import (
 	"TheNeonCenturyBot2/Filters"
 	"TheNeonCenturyBot2/config"
-	"TheNeonCenturyBot2/storage"
 	"log"
 	"strings"
 
@@ -11,24 +10,31 @@ import (
 	"gorm.io/gorm"
 )
 
-func AllowChannel(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCreate) {
+func ReloadLore(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCreate) {
 	return func(d *discordgo.Session, m *discordgo.MessageCreate) {
 		if !Filters.AntiBotFilter(d, m.Author.ID) {
 			return
 		}
 
-		if strings.HasPrefix(m.Content, config.CommandPrefix+config.CommandAllowChannelNew) {
+		if strings.HasPrefix(m.Content, config.CommandPrefix+config.CommandReloadLore) {
+			if !Filters.IsChannelAllowedFilter(db, m.ChannelID, d) {
+				return
+			}
+
 			if !Filters.IsAdminFilter(m.ChannelID, d, m.Author.ID) {
 				return
 			}
 
-			d.ChannelMessageSend(m.ChannelID, "Channel has been allowed!")
-			err := storage.AllowChannel(db, m.ChannelID)
+			config.ResetDocumentCache()
+
+			_, err := d.ChannelMessageSend(m.ChannelID, "Lore reloaded")
 			if err != nil {
-				log.Fatal("AllowChannel Error: " + err.Error())
+				log.Println(err)
 				return
 			}
+
+			return
+
 		}
 	}
-
 }

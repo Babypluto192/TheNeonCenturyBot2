@@ -18,12 +18,7 @@ var (
 	thinkRe   = regexp.MustCompile(`(?s)<think>.*?</think>`)
 )
 
-func GenerateResponse(guildId, question string, clients []*openrouter.Client) string {
-	prompt := TNCBotPrompt
-
-	if IsDevServer(guildId) {
-		prompt = TNCBotPromptDevServer
-	}
+func GenerateResponse(guildId, question string, clients []*openrouter.Client, prompt string) string {
 
 	doc, err := LoadDocument()
 	if err != nil {
@@ -47,7 +42,7 @@ func GenerateResponse(guildId, question string, clients []*openrouter.Client) st
 		idx := (startIdx + i) % len(clients)
 		client := clients[idx]
 
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 
 		resp, err := client.CreateChatCompletion(ctx, req)
 		cancel()
@@ -71,5 +66,5 @@ func GenerateResponse(guildId, question string, clients []*openrouter.Client) st
 
 	}
 
-	return "Something went wrong, Sorry, contact devs"
+	return "Something went wrong, Sorry, Try again or contact devs"
 }

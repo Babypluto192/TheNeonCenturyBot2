@@ -2,8 +2,11 @@ package cogs
 
 import (
 	"TheNeonCenturyBot2/Filters"
+	"TheNeonCenturyBot2/boterrors"
 	"TheNeonCenturyBot2/config"
 	"TheNeonCenturyBot2/storage"
+	"errors"
+	"fmt"
 	"log"
 	"strings"
 
@@ -13,7 +16,7 @@ import (
 
 func BanUser(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCreate) {
 	return func(d *discordgo.Session, m *discordgo.MessageCreate) {
-		if m.Author.ID == d.State.User.ID {
+		if !Filters.AntiBotFilter(d, m.Author.ID) {
 			return
 		}
 
@@ -44,6 +47,14 @@ func BanUser(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCreate)
 				d.ChannelMessageSend(m.ChannelID, "You can't ban the bot.")
 				return
 			}
+			if !storage.IsUserExist(db, targetID) {
+				isAdmin := config.IsAdmin(d, targetID, m.ChannelID)
+				storage.AddUser(db, targetID, false, isAdmin)
+				if isAdmin {
+					d.ChannelMessageSend(m.ChannelID, "You are not allowed to ban admins.")
+					return
+				}
+			}
 			if config.IsBanned(db, targetID) {
 				d.ChannelMessageSend(m.ChannelID, "User already banned")
 				return
@@ -53,23 +64,46 @@ func BanUser(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCreate)
 				d.ChannelMessageSend(m.ChannelID, "This user probably doesn't exists lol")
 				return
 			}
-			if !storage.IsUserExist(db, targetID) {
-				isAdmin := config.IsAdmin(d, targetID, m.ChannelID)
-				storage.AddUser(db, targetID, false, isAdmin)
-				if isAdmin {
-					d.ChannelMessageSend(m.ChannelID, "You are not allowed to ban admins.")
+
+			durationText := "Permanently"
+			if len(args) > 2 {
+				duration, err := Filters.GetBanDuration(args[2])
+
+				if errors.Is(err, boterrors.WrongDurationProvided) {
+					d.ChannelMessageSend(m.ChannelID, "You provided wrong duration use 15s - for seconds, 15m for minutes, 15h for hours,15d for days, 15w for weeks")
+					return
+				}
+				if duration > 0 {
+					durationText = fmt.Sprintf("for %s", duration)
+				}
+				err2 := storage.BanUser(db, targetID, duration)
+				if err2 != nil {
+					log.Println(err2)
+					return
+				}
+
+			} else {
+				err := storage.BanUser(db, targetID)
+				if err != nil {
+					log.Println(err)
 					return
 				}
 			}
-
-			err := storage.BanUser(db, targetID)
+			err := Filters.AddOffTopicOnlyRole(d, m.GuildID, m.Author.ID)
+			if err != nil {
+				return
+			}
+			_, err = d.ChannelMessageSend(m.ChannelID, "User has been banned. Ban time: "+durationText)
 			if err != nil {
 				log.Println(err)
 				return
 			}
-
-			d.ChannelMessageSend(m.ChannelID, "User has been banned.")
-			d.ChannelMessageSend(config.LogChannelId, m.Author.Username+" banned user"+"<@"+targetID+">")
+			_, err = d.ChannelMessageSend(config.LogChannelId, m.Author.Username+" banned user"+"<@"+targetID+">")
+			if err != nil {
+				log.Println(err)
+				return
+			}
+			return
 		}
 	}
 

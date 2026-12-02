@@ -22,27 +22,58 @@ func BanButton(db *gorm.DB) func(d *discordgo.Session, i *discordgo.InteractionC
 		}
 
 		if config.IsBanned(db, parts[1]) {
-			d.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+			err := d.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 				Type: discordgo.InteractionResponseChannelMessageWithSource,
 				Data: &discordgo.InteractionResponseData{
 					Content: ".[Nerd Already Banned](https://klipy.com/gifs/gun-anime-4)",
 				},
 			})
+			if err != nil {
+				return
+			}
 			return
 		}
 
-		if config.IsAdmin(d, i.GuildID, i.User.ID) {
+		if !config.IsAdmin(d, i.Member.User.ID, i.ChannelID) {
+			err := d.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+				Type: discordgo.InteractionResponseChannelMessageWithSource,
+				Data: &discordgo.InteractionResponseData{
+					Content: "You not allowed to ban anyone",
+					Flags:   discordgo.MessageFlagsEphemeral,
+				},
+			})
+			if err != nil {
+				log.Println(err)
+				return
+			}
 			return
 		}
 
-		d.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+		if config.IsAdmin(d, parts[1], i.ChannelID) {
+			err := d.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+				Type: discordgo.InteractionResponseChannelMessageWithSource,
+				Data: &discordgo.InteractionResponseData{
+					Content: "You can't ban admin [baka](https://klipy.com/gifs/nanami-aoyama-nanami)",
+				},
+			})
+			if err != nil {
+				log.Println(err)
+				return
+			}
+		}
+
+		err := storage.BanUser(db, parts[1])
+		if err != nil {
+			log.Println(err)
+			return
+		}
+
+		err = d.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 			Type: discordgo.InteractionResponseChannelMessageWithSource,
 			Data: &discordgo.InteractionResponseData{
 				Content: ".[Nerd Eliminated](https://klipy.com/gifs/tsundere-girl)",
 			},
 		})
-
-		err := storage.BanUser(db, parts[1])
 		if err != nil {
 			log.Println(err)
 			return

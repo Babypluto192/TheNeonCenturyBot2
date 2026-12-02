@@ -4,6 +4,7 @@ import (
 	"TheNeonCenturyBot2/Filters"
 	"TheNeonCenturyBot2/config"
 	"TheNeonCenturyBot2/storage"
+	"log"
 	"strings"
 
 	"github.com/bwmarrin/discordgo"
@@ -25,9 +26,14 @@ func DisAllowChannel(db *gorm.DB) func(d *discordgo.Session, m *discordgo.Messag
 			}
 			err := storage.DisAllowChannel(db, m.ChannelID)
 			if err != nil {
+				log.Println(err)
 				return
 			}
-			d.ChannelMessageSend(m.ChannelID, "This channel is now disallowed")
+			_, err = d.ChannelMessageSend(m.ChannelID, "This channel is now disallowed")
+			if err != nil {
+				log.Println(err)
+				return
+			}
 		}
 	}
 }

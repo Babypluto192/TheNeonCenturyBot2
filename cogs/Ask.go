@@ -26,9 +26,16 @@ func Ask(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(*disc
 		if !strings.HasPrefix(m.Content, cmd) {
 			return
 		}
+		if !Filters.IsChannelAllowedFilter(db, m.ChannelID, d) {
+			return
+		}
+
 		rest, ok := strings.CutPrefix(strings.TrimSpace(m.Content), cmd)
 		if !ok {
-			d.ChannelMessageSend(m.ChannelID, "Wrong use of command >ask question")
+			_, err := d.ChannelMessageSend(m.ChannelID, "Wrong use of command >ask question")
+			if err != nil {
+				return
+			}
 			return
 		}
 
@@ -40,18 +47,14 @@ func Ask(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(*disc
 		}
 		question := strings.TrimSpace(rest)
 		if question == "" {
-			d.ChannelMessageSend(m.ChannelID, "Wrong number of arguments, use "+cmd+" question")
-			return
-		}
-		if !Filters.IsChannelAllowedFilter(db, m.ChannelID, d) {
-			return
-		}
-
-		if !Filters.IsUserBannedFilter(db, m.Author.ID, d, m.ChannelID) {
+			_, err := d.ChannelMessageSend(m.ChannelID, "Wrong number of arguments, use "+cmd+" question")
+			if err != nil {
+				return
+			}
 			return
 		}
 
-		d.ChannelMessageSendComplex(config.LogChannelId, &discordgo.MessageSend{
+		_, err2 := d.ChannelMessageSendComplex(config.LogChannelId, &discordgo.MessageSend{
 			Content: m.Author.Username + " asks " + question,
 			Components: []discordgo.MessageComponent{
 				discordgo.ActionsRow{
@@ -65,70 +68,73 @@ func Ask(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(*disc
 				},
 			},
 		})
+		if err2 != nil {
+			return
+		}
 
 		if !Filters.CreateUserFilter(db, m.ChannelID, d, m.Author.ID) {
 			return
 		}
-
+		if !Filters.IsUserBannedFilter(db, m.Author.ID, d, m.ChannelID) {
+			return
+		}
 		if !Filters.AutoBanFilter(db, m.ChannelID, d, m.Author.ID, m.GuildID) {
 			return
 		}
 
-		if config.IsDevServer(m.GuildID) {
-			log.Println(m.Author.Username, "asks", question)
-			stopTyping := startTyping(d, m.ChannelID)
-			response := config.GenerateResponse(m.GuildID, question, clients)
-			stopTyping()
-
-			const limit = 1900
-			responseMessage := []rune(response)
-			for i := 0; i < len(responseMessage); i += limit {
-				end := min(i+limit, len(responseMessage))
-				if _, err := d.ChannelMessageSend(m.ChannelID, string(responseMessage[i:end])); err != nil {
-					log.Println("ChannelMessageSend error:", err)
-					return
-				}
-			}
-
+		doc, err := config.GetCachedDocument()
+		if err != nil {
+			log.Println(err)
 			return
 		}
-		userFilteredQuestion := config.GeminiFitler(ai, config.FilterPrompt, question)
+		prompt := config.TNCBotPrompt
+
+		if storage.IsDevChannel(db, m.ChannelID) {
+			prompt = config.TNCBotPromptDevServer
+		}
+
+		if !storage.IsChanelFiltered(db, m.ChannelID) {
+			log.Println(m.Author.Username, "asks", question)
+			stopTyping := startTyping(d, m.ChannelID)
+			response := config.GenerateResponse(m.GuildID, question, clients, prompt)
+			stopTyping()
+			config.SendResponseFromBot(response, m.ChannelID, d)
+			return
+		}
+
+		userFilteredQuestion := config.GeminiFitler(ai, config.FilterPrompt, question, doc)
 
 		if !Filters.GeminiFilterError(m.ChannelID, d, userFilteredQuestion) {
 			return
 		}
 
-		if !Filters.FilterJailBreakAttempt(db, m.ChannelID, d, userFilteredQuestion, m.Author.ID) {
+		log.Println("Filter answer:", userFilteredQuestion)
+
+		isAllowed, err3 := Filters.FilterJailBreakAttempt(db, userFilteredQuestion, m.Author.ID)
+		if err3 != nil {
+			log.Println("FilterJailBreakAttempt error:", err3)
+			_, err = d.ChannelMessageSend(m.ChannelID, "Something went wrong while filtering")
+			if err != nil {
+				log.Println("FilterJailBreakAttempt error:", err)
+				return
+			}
 			return
 		}
-
-		if strings.Contains(userFilteredQuestion, "OK") {
-			log.Println(m.Author.Username, "asks", question)
-			err := storage.AddRequestToUser(db, m.Author.ID, userFilteredQuestion)
-			stopTyping := startTyping(d, m.ChannelID)
-			response := config.GenerateResponse(m.GuildID, question, clients)
-			stopTyping()
-
-			const limit = 1900
-			responseMessage := []rune(response)
-			for i := 0; i < len(responseMessage); i += limit {
-				end := min(i+limit, len(responseMessage))
-				if _, err := d.ChannelMessageSend(m.ChannelID, string(responseMessage[i:end])); err != nil {
-					log.Println("ChannelMessageSend error:", err)
-					return
-				}
-			}
-
-			// d.ChannelMessageSend(m.ChannelID, "Question Passed Filter")an
+		if !isAllowed {
+			_, err = d.ChannelMessageSend(m.ChannelID, "Your question is not related to lore")
 			if err != nil {
-				log.Println("AddRequestToUser error:", err)
+				log.Println("FilterJailBreakAttempt error:", err)
 				return
 			}
 			return
 		}
 
+		log.Println(m.Author.Username, "asks", question)
+		stopTyping := startTyping(d, m.ChannelID)
+		response := config.GenerateResponse(m.GuildID, question, clients, prompt)
+		stopTyping()
+		config.SendResponseFromBot(response, m.ChannelID, d)
 		return
-
 	}
 }
 

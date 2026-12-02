@@ -1,0 +1,149 @@
+package cogsslashcommands
+
+import (
+	"TheNeonCenturyBot2/Filters"
+	"TheNeonCenturyBot2/cogsslashcommands/filters"
+	"TheNeonCenturyBot2/config"
+	"TheNeonCenturyBot2/storage"
+	"log"
+	"strings"
+
+	"github.com/bwmarrin/discordgo"
+	"github.com/revrost/go-openrouter"
+	"google.golang.org/genai"
+	"gorm.io/gorm"
+)
+
+func AskSlash(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(*discordgo.Session, *discordgo.InteractionCreate) {
+	return func(d *discordgo.Session, i *discordgo.InteractionCreate) {
+		if !Filters.AntiBotFilter(d, i.Member.User.ID) {
+			return
+		}
+
+		if !Filters.FilterNotSlashCommand(i) {
+			return
+		}
+
+		data := i.ApplicationCommandData()
+
+		if data.Name != config.CommandAsk {
+			return
+		}
+
+		if !filters.IsChannelAllowedFilterSlashCommands(db, i.ChannelID, d, i) {
+			return
+		}
+		if !filters.CreateUserFilterSlashCommands(db, i.ChannelID, d, i.Member.User.ID, i) {
+			return
+		}
+		if !filters.IsUserBannedFilter(db, i.Member.User.ID, d, i) {
+			return
+		}
+
+		var question string
+		for _, o := range data.Options {
+			if o.Name == "question" {
+				question = strings.TrimSpace(o.StringValue())
+			}
+		}
+
+		if question == "" {
+			err := d.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+				Type: discordgo.InteractionResponseChannelMessageWithSource,
+				Data: &discordgo.InteractionResponseData{
+					Content: "Question cannot be empty",
+					Flags:   discordgo.MessageFlagsEphemeral,
+				},
+			})
+			if err != nil {
+				return
+			}
+			return
+		}
+		if err := d.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+			Type: discordgo.InteractionResponseDeferredChannelMessageWithSource,
+		}); err != nil {
+			log.Println("AskSlash defer error:", err)
+			return
+		}
+
+		editReply := func(msg string) {
+			if _, err := d.InteractionResponseEdit(i.Interaction, &discordgo.WebhookEdit{
+				Content: &msg,
+			}); err != nil {
+				log.Println("AskSlash edit error:", err)
+			}
+		}
+
+		_, err2 := d.ChannelMessageSendComplex(config.LogChannelId, &discordgo.MessageSend{
+			Content: i.Member.User.Username + " asks " + question,
+			Components: []discordgo.MessageComponent{
+				discordgo.ActionsRow{
+					Components: []discordgo.MessageComponent{
+						discordgo.Button{
+							CustomID: "ban_button:" + i.Member.User.ID,
+							Label:    "Ban this User",
+							Style:    discordgo.DangerButton,
+						},
+					},
+				},
+			},
+		})
+		if err2 != nil {
+			return
+		}
+
+		if !filters.AutoBanFilterSlashCommands(db, i.ChannelID, d, i.Member.User.ID, i.GuildID, i) {
+			return
+		}
+
+		doc, err := config.GetCachedDocument()
+		if err != nil {
+			log.Println(err)
+			return
+		}
+		prompt := config.TNCBotPrompt
+
+		if storage.IsDevChannel(db, i.ChannelID) {
+			prompt = config.TNCBotPromptDevServer
+		}
+
+		if !storage.IsChanelFiltered(db, i.ChannelID) {
+			log.Println(i.Member.User.Username, "asks", question)
+			response := config.GenerateResponse(i.GuildID, question, clients, prompt)
+			filters.SendResponseFromBotSlash(response, i, d)
+			return
+		}
+
+		userFilteredQuestion := config.GeminiFitler(ai, config.FilterPrompt, question, doc)
+
+		if !filters.GeminiFilterErrorSlashCommands(d, userFilteredQuestion, i) {
+			return
+		}
+
+		log.Println("Filter answer:", userFilteredQuestion)
+
+		isAllowed, err3 := Filters.FilterJailBreakAttempt(db, userFilteredQuestion, i.Member.User.ID)
+		if err3 != nil {
+			log.Println("FilterJailBreakAttempt error:", err3)
+			editReply("Something went wrong while filtering")
+			if err != nil {
+				log.Println("FilterJailBreakAttempt error:", err)
+				return
+			}
+			return
+		}
+		if !isAllowed {
+			editReply("Your question is not related to lore")
+			if err != nil {
+				log.Println("FilterJailBreakAttempt error:", err)
+			}
+			return
+		}
+
+		log.Println(i.Member.User.Username, "asks", question)
+		response := config.GenerateResponse(i.GuildID, question, clients, prompt)
+		filters.SendResponseFromBotSlash(response, i, d)
+		return
+	}
+}

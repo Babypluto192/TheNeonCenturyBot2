@@ -3,6 +3,8 @@ package main
 import (
 	"TheNeonCenturyBot2/buttons"
 	"TheNeonCenturyBot2/cogs"
+	"TheNeonCenturyBot2/cogsslashcommands"
+	"TheNeonCenturyBot2/config"
 	"TheNeonCenturyBot2/storage"
 	"context"
 	"fmt"
@@ -47,6 +49,7 @@ func main() {
 		log.Fatal("Error creating Discord session: ", err)
 	}
 	LoadCogs(discord, db, ai, clients)
+
 	err = discord.Open()
 	if err != nil {
 		log.Fatal("Error opening Discord session: ", err)
@@ -58,8 +61,8 @@ func main() {
 		}
 	}(discord)
 
-	err = discord.UpdateCustomStatus(">help")
-
+	err = discord.UpdateCustomStatus(config.CommandPrefix + "help")
+	loadSlashCogs(discord, db, clients, ai)
 	fmt.Println("The Neon Century bot is running. Ready to summarize lore")
 	c := make(chan os.Signal, 1)
 	signal.Notify(c, os.Interrupt)
@@ -93,10 +96,39 @@ func LoadCogs(discord *discordgo.Session, db *gorm.DB, ai *genai.Client, clients
 	discord.AddHandler(cogs.BanUser(db))
 	discord.AddHandler(cogs.UnBanUser(db))
 	discord.AddHandler(cogs.Ask(db, ai, clients))
-	discord.AddHandler(cogs.CleanHistory(db))
+	discord.AddHandler(cogs.Say(db, ai, clients))
+	discord.AddHandler(cogs.PardonUser(db))
 	discord.AddHandler(buttons.BanButton(db))
+	discord.AddHandler(cogs.FilterToggle(db))
+	discord.AddHandler(cogs.DevChannelToggle(db))
+	discord.AddHandler(cogs.ReloadLore(db))
+	discord.AddHandler(cogs.GetUserReputation(db))
+	discord.AddHandler(cogs.GetUserBanCount(db))
 
 	log.Println("Loaded Cogs")
+}
+
+func loadSlashCogs(discord *discordgo.Session, db *gorm.DB, clients []*openrouter.Client, ai *genai.Client) {
+	devServer := os.Getenv("DEV_SERVER")
+
+	_, err := discord.ApplicationCommandBulkOverwrite(discord.State.User.ID, devServer, config.SlashCommands)
+	if err != nil {
+		log.Fatalf("Cannot register slash commands: %v", err)
+	}
+	discord.AddHandler(cogsslashcommands.AllowChannelSlash(db))
+	discord.AddHandler(cogsslashcommands.DevChannelToggleSlash(db))
+	discord.AddHandler(cogsslashcommands.FilterToggleSlash(db))
+	discord.AddHandler(cogsslashcommands.HelpSlash)
+	discord.AddHandler(cogsslashcommands.BanUserSlash(db))
+	discord.AddHandler(cogsslashcommands.UnBanUserSlash(db))
+	discord.AddHandler(cogsslashcommands.DisAllowChannelSlash(db))
+	discord.AddHandler(cogsslashcommands.ReloadLoreSlash(db))
+	discord.AddHandler(cogsslashcommands.GetUserReputationSlashCommands(db))
+	discord.AddHandler(cogsslashcommands.GetUserBanCountSlashCommands(db))
+	discord.AddHandler(cogsslashcommands.AskSlash(db, ai, clients))
+	discord.AddHandler(cogsslashcommands.SaySlash(db, ai, clients))
+	discord.AddHandler(cogsslashcommands.PardonUserSlash(db))
+	log.Println("Loaded Slash Cogs")
 }
 
 func MainAI() []*openrouter.Client {

@@ -1,23 +1,37 @@
 package Filters
 
 import (
+	"TheNeonCenturyBot2/config"
 	"TheNeonCenturyBot2/storage"
-	"log"
 	"strings"
+	"time"
 
-	"github.com/bwmarrin/discordgo"
 	"gorm.io/gorm"
 )
 
-func FilterJailBreakAttempt(db *gorm.DB, channelId string, d *discordgo.Session, filteredQuestion string, userId string) bool {
-	if strings.Contains(filteredQuestion, "429") {
-		err := storage.AddRequestToUser(db, userId, filteredQuestion)
-		d.ChannelMessageSend(channelId, "Your question is not related to lore")
+func FilterJailBreakAttempt(db *gorm.DB, userQuestion, userId string) (bool, error) {
+	var category string
+
+	switch {
+	case strings.Contains(userQuestion, config.ABUSEFilter):
+		category = config.ABUSEFilter
+	case strings.Contains(userQuestion, config.SPAMFilter):
+		category = config.SPAMFilter
+	case strings.Contains(userQuestion, config.OFFTOPICFilter):
+		category = config.OFFTOPICFilter
+	case strings.Contains(userQuestion, config.NoLoreFilter):
+		category = config.NoLoreFilter
+	default:
+		err := storage.AddReputationToUser(db, userId)
 		if err != nil {
-			log.Println("AddRequestToUser error:", err)
-			return false
+			return false, err
 		}
-		return false
+		return true, nil
 	}
-	return true
+
+	if err := storage.AddViolationToUser(db, userId, category, time.Now()); err != nil {
+		return false, err
+	}
+
+	return false, nil
 }

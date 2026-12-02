@@ -1,26 +1,39 @@
 package storage
 
 import (
+	"TheNeonCenturyBot2/boterrors"
 	"errors"
 	"log"
+	"time"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 )
 
 type AllowedChannels struct {
-	ChannelId string `gorm:"primaryKey"`
+	ChannelId         string `gorm:"primaryKey"`
+	IsChannelFiltered bool
+	IsChannelDev      bool
+}
+
+type Violation struct {
+	Category  string    `json:"category,omitempty"`
+	CreatedAT time.Time `json:"createdAT"`
 }
 
 type User struct {
-	UserId       string `gorm:"primaryKey"`
-	IsBanned     bool
-	IsAdmin      bool
-	LastRequests []string `gorm:"serializer:json"`
+	UserId         string `gorm:"primaryKey"`
+	IsBanned       bool
+	IsAdmin        bool
+	Violations     []Violation `gorm:"serializer:json"`
+	Reputation     int
+	BanCount       int
+	IsSuperUser    bool
+	CurrentBanTime time.Time
 }
 
 func DbStart() *gorm.DB {
-	db, err := gorm.Open(sqlite.Open("storage/bot.db"), &gorm.Config{})
+	db, err := gorm.Open(sqlite.Open("storage/bot.db?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"), &gorm.Config{})
 	if err != nil {
 		log.Fatal("Database error: ", err)
 	}
@@ -32,8 +45,13 @@ func DbStart() *gorm.DB {
 	return db
 }
 
+/////////////////////// CHANNELS DB
+
 func AllowChannel(db *gorm.DB, channelId string) error {
-	return db.FirstOrCreate(&AllowedChannels{ChannelId: channelId}).Error
+	var ch AllowedChannels
+	return db.Where(AllowedChannels{ChannelId: channelId}).
+		Attrs(AllowedChannels{IsChannelDev: false, IsChannelFiltered: true}).
+		FirstOrCreate(&ch).Error
 }
 
 func IsChannelAllowed(db *gorm.DB, channelId string) bool {
@@ -45,9 +63,65 @@ func IsChannelAllowed(db *gorm.DB, channelId string) bool {
 	return count > 0
 }
 
+func IsChanelFiltered(db *gorm.DB, channelId string) bool {
+	var channel AllowedChannels
+	err := db.Where(AllowedChannels{ChannelId: channelId}).First(&channel).Error
+	if err != nil {
+		log.Println("IsChannelAllowed error:", err)
+		return false
+	}
+
+	return channel.IsChannelFiltered
+}
+
+func IsDevChannel(db *gorm.DB, channelId string) bool {
+	var channel AllowedChannels
+	err := db.Where(AllowedChannels{ChannelId: channelId}).First(&channel).Error
+	if err != nil {
+		log.Println("IsChannelAllowed error:", err)
+		return false
+	}
+
+	return channel.IsChannelDev
+}
+
 func DisAllowChannel(db *gorm.DB, channelId string) error {
 	return db.Where("channel_id = ?", channelId).Delete(&AllowedChannels{}).Error
 }
+
+func AllowFilterToggle(db *gorm.DB, channelId string) (bool, error) {
+	var channel AllowedChannels
+	if err := db.Where("channel_id = ?", channelId).First(&channel).Error; err != nil {
+		return false, err
+	}
+
+	newState := !channel.IsChannelFiltered
+	if err := db.Model(&AllowedChannels{}).
+		Where("channel_id = ?", channelId).
+		Update("is_channel_filtered", newState).Error; err != nil {
+		return false, err
+	}
+
+	return newState, nil
+}
+
+func DevChannelToggle(db *gorm.DB, channelId string) (bool, error) {
+	var channel AllowedChannels
+	if err := db.Where("channel_id = ?", channelId).First(&channel).Error; err != nil {
+		return false, err
+	}
+
+	newState := !channel.IsChannelDev
+	if err := db.Model(&AllowedChannels{}).
+		Where("channel_id = ?", channelId).
+		Update("is_channel_dev", newState).Error; err != nil {
+		return false, err
+	}
+
+	return newState, nil
+}
+
+///////////////////////  USER DB
 
 func IsUserExist(db *gorm.DB, userId string) bool {
 	var count int64
@@ -58,39 +132,50 @@ func IsUserExist(db *gorm.DB, userId string) bool {
 	return count > 0
 }
 
-func GetUserRequests(db *gorm.DB, userId string) ([]string, error) {
+func GetUserViolations(db *gorm.DB, userId string) ([]Violation, error) {
 	var user User
-	if err := db.Select("last_requests").First(&user, "user_id = ?", userId).Error; err != nil {
-		log.Println("GetUserRequests error:", err)
+	if err := db.Select("violations").First(&user, "user_id = ?", userId).Error; err != nil {
+		log.Println("GetUserViolations error:", err)
 		return nil, err
 	}
-	return user.LastRequests, nil
+	return user.Violations, nil
 }
 
 func IsUserBanned(db *gorm.DB, userId string) bool {
 	var user User
-	// Select("is_banned") не тянет и не парсит JSON из last_requests на каждое сообщение
-	err := db.Select("is_banned").First(&user, "user_id = ?", userId).Error
+	err := db.Select("is_banned", "current_ban_time").First(&user, "user_id = ?", userId).Error
 	if err != nil {
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
 			log.Println("IsUserBanned error:", err)
 		}
 		return false
 	}
-	return user.IsBanned
+	if !user.IsBanned {
+		return false
+	}
+	if !user.CurrentBanTime.IsZero() && time.Now().After(user.CurrentBanTime) {
+		if err := UnBanUser(db, userId); err != nil {
+			log.Println("IsUserBanned error:", err)
+		}
+		return false
+	}
+
+	return true
 }
 
 func AddUser(db *gorm.DB, userId string, isBanned, isAdmin bool) error {
 	user := User{
-		UserId:       userId,
-		IsBanned:     isBanned,
-		IsAdmin:      isAdmin,
-		LastRequests: []string{},
+		UserId:     userId,
+		IsBanned:   isBanned,
+		IsAdmin:    isAdmin,
+		Violations: []Violation{},
+		Reputation: 0,
+		BanCount:   0,
 	}
 	return db.Create(&user).Error
 }
 
-func AddRequestToUser(db *gorm.DB, userId, request string) error {
+func AddViolationToUser(db *gorm.DB, userId, violation string, createdAT time.Time) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		var user User
 		if err := tx.First(&user, "user_id = ?", userId).Error; err != nil {
@@ -100,13 +185,20 @@ func AddRequestToUser(db *gorm.DB, userId, request string) error {
 			return err
 		}
 
-		user.LastRequests = append(user.LastRequests, request)
+		user.Violations = append(user.Violations, Violation{
+			Category:  violation,
+			CreatedAT: createdAT,
+		})
 
-		return tx.Model(&user).Select("LastRequests").Updates(&user).Error
+		return tx.Model(&user).Select("Violations").Updates(&user).Error
 	})
 }
 
-func BanUser(db *gorm.DB, userId string) error {
+func BanUser(db *gorm.DB, userId string, duration ...time.Duration) error {
+	var banDuration time.Duration
+	if len(duration) > 0 {
+		banDuration = duration[0]
+	}
 	return db.Transaction(func(tx *gorm.DB) error {
 		var user User
 		if err := tx.First(&user, "user_id = ?", userId).Error; err != nil {
@@ -116,14 +208,26 @@ func BanUser(db *gorm.DB, userId string) error {
 			return err
 		}
 
-		if user.IsBanned {
-			return errors.New("user is already banned")
-		}
-		if user.IsAdmin {
-			return errors.New("you can't ban admin")
+		if user.IsBanned && (user.CurrentBanTime.IsZero() || time.Now().Before(user.CurrentBanTime)) {
+			return boterrors.UserIsAlreadyBanned
 		}
 
-		return tx.Model(&user).Update("is_banned", true).Error
+		if user.IsAdmin {
+			return boterrors.CantBanAdmin
+		}
+
+		var BanUntil time.Time
+		if banDuration > 0 {
+			BanUntil = time.Now().Add(banDuration)
+		}
+		user.BanCount = user.BanCount + 1
+
+		return tx.Model(&user).Select("IsBanned", "CurrentBanTime", "Violations", "BanCount").Updates(User{
+			IsBanned:       true,
+			CurrentBanTime: BanUntil,
+			Violations:     make([]Violation, 0),
+			BanCount:       user.BanCount,
+		}).Error
 	})
 }
 
@@ -138,21 +242,24 @@ func UnBanUser(db *gorm.DB, userId string) error {
 		}
 
 		if !user.IsBanned {
-			return errors.New("user is not banned")
+			return boterrors.UserIsNotBanned
 		}
 		if user.IsAdmin {
-			return errors.New("you can't unban admin")
+			return boterrors.CantUnbanAdmin
 		}
 
-		return tx.Model(&user).Update("is_banned", false).Error
+		return tx.Model(&user).Select("IsBanned", "CurrentBanTime", "").Updates(User{
+			IsBanned:       false,
+			CurrentBanTime: time.Time{},
+		}).Error
 	})
 }
 
-func CleanUserQuestionsHistory(db *gorm.DB, userId string) error {
+func PardonUser(db *gorm.DB, userId string) error {
 	res := db.Model(&User{}).
 		Where("user_id = ?", userId).
-		Select("LastRequests").
-		Updates(&User{LastRequests: []string{}})
+		Select("Violations", "Reputation", "BanRisk").
+		Updates(&User{Violations: []Violation{}, Reputation: 0})
 
 	if res.Error != nil {
 		log.Println("CleanUserQuestionsHistory error:", res.Error)
@@ -162,4 +269,64 @@ func CleanUserQuestionsHistory(db *gorm.DB, userId string) error {
 		return gorm.ErrRecordNotFound
 	}
 	return nil
+}
+
+func GetUserReputation(db *gorm.DB, userId string) (int, error) {
+	var user User
+	if err := db.Select("reputation").First(&user, "user_id = ?", userId).Error; err != nil {
+		log.Println("GetUserReputation error:", err)
+		return 0, err
+	}
+	return user.Reputation, nil
+}
+
+func GetUserBanCount(db *gorm.DB, userId string) (int, error) {
+	var user User
+	if err := db.Select("reputation").First(&user, "user_id = ?", userId).Error; err != nil {
+		log.Println("GetUserReputation error:", err)
+		return 0, err
+	}
+	return user.BanCount, nil
+}
+
+func GetUserBanDuration(db *gorm.DB, userId string) (time.Duration, error) {
+	var user User
+	if err := db.First(&user, "user_id = ?", userId).Error; err != nil {
+		log.Println("GetUserBanDuration error:", err)
+		return 0, err
+	}
+	if !user.IsBanned {
+		return 0, errors.New("user is not banned")
+	}
+	if user.CurrentBanTime.IsZero() {
+		return 0, errors.New("user is permanently banned")
+	}
+
+	duration := time.Until(user.CurrentBanTime)
+
+	if duration <= 0 {
+		err := UnBanUser(db, userId)
+		if err != nil {
+			return 0, err
+		}
+		return 0, errors.New("user is not banned")
+	}
+
+	return duration, nil
+}
+
+func AddReputationToUser(db *gorm.DB, userId string) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		var user User
+		if err := tx.First(&user, "user_id = ?", userId).Error; err != nil {
+			if !errors.Is(err, gorm.ErrRecordNotFound) {
+				log.Println("AddReputationToUser error:", err)
+			}
+			return err
+		}
+
+		user.Reputation += 1
+
+		return tx.Model(&user).Update("reputation", user.Reputation).Error
+	})
 }
