@@ -103,12 +103,17 @@ func AskSlash(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(
 			return
 		}
 		prompt := config.TNCBotPrompt
-
-		if storage.IsDevChannel(db, i.ChannelID) {
+		isSuperUser, err3 := storage.IsUserSuper(db, i.Member.User.ID)
+		isAdmin := config.IsAdmin(d, i.Member.User.ID, i.ChannelID)
+		if err3 != nil {
+			log.Println(err3)
+			return
+		}
+		if storage.IsDevChannel(db, i.ChannelID) || isSuperUser || isAdmin {
 			prompt = config.TNCBotPromptDevServer
 		}
 
-		if !storage.IsChanelFiltered(db, i.ChannelID) {
+		if !storage.IsChanelFiltered(db, i.ChannelID) || isSuperUser || isAdmin {
 			log.Println(i.Member.User.Username, "asks", question)
 			response := config.GenerateResponse(i.GuildID, question, clients, prompt)
 			filters.SendResponseFromBotSlash(response, i, d)

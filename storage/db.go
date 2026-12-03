@@ -32,13 +32,22 @@ type User struct {
 	CurrentBanTime time.Time
 }
 
+type ReactionRole struct {
+	ID        uint   `gorm:"primaryKey"`
+	GuildId   string `gorm:"not null"`
+	ChannelId string `gorm:"not null"`
+	MessageId string `gorm:"index,not null"`
+	Emoji     string `gorm:"not null"`
+	RoleId    string `gorm:"not null"`
+}
+
 func DbStart() *gorm.DB {
 	db, err := gorm.Open(sqlite.Open("storage/bot.db?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"), &gorm.Config{})
 	if err != nil {
 		log.Fatal("Database error: ", err)
 	}
 
-	if err := db.AutoMigrate(&AllowedChannels{}, &User{}); err != nil {
+	if err := db.AutoMigrate(&AllowedChannels{}, &User{}, &ReactionRole{}); err != nil {
 		log.Fatal("Migration Error: ", err)
 	}
 
@@ -222,11 +231,12 @@ func BanUser(db *gorm.DB, userId string, duration ...time.Duration) error {
 		}
 		user.BanCount = user.BanCount + 1
 
-		return tx.Model(&user).Select("IsBanned", "CurrentBanTime", "Violations", "BanCount").Updates(User{
+		return tx.Model(&user).Select("IsBanned", "CurrentBanTime", "Violations", "BanCount", "IsSuperUser").Updates(User{
 			IsBanned:       true,
 			CurrentBanTime: BanUntil,
 			Violations:     make([]Violation, 0),
 			BanCount:       user.BanCount,
+			IsSuperUser:    false,
 		}).Error
 	})
 }
@@ -248,7 +258,7 @@ func UnBanUser(db *gorm.DB, userId string) error {
 			return boterrors.CantUnbanAdmin
 		}
 
-		return tx.Model(&user).Select("IsBanned", "CurrentBanTime", "").Updates(User{
+		return tx.Model(&user).Select("IsBanned", "CurrentBanTime").Updates(User{
 			IsBanned:       false,
 			CurrentBanTime: time.Time{},
 		}).Error
@@ -258,7 +268,7 @@ func UnBanUser(db *gorm.DB, userId string) error {
 func PardonUser(db *gorm.DB, userId string) error {
 	res := db.Model(&User{}).
 		Where("user_id = ?", userId).
-		Select("Violations", "Reputation", "BanRisk").
+		Select("Violations", "Reputation").
 		Updates(&User{Violations: []Violation{}, Reputation: 0})
 
 	if res.Error != nil {
@@ -298,8 +308,8 @@ func GetUserBanDuration(db *gorm.DB, userId string) (time.Duration, error) {
 	if !user.IsBanned {
 		return 0, errors.New("user is not banned")
 	}
-	if user.CurrentBanTime.IsZero() {
-		return 0, errors.New("user is permanently banned")
+	if user.CurrentBanTime.IsZero() && user.IsBanned {
+		return 0, nil
 	}
 
 	duration := time.Until(user.CurrentBanTime)
@@ -329,4 +339,67 @@ func AddReputationToUser(db *gorm.DB, userId string) error {
 
 		return tx.Model(&user).Update("reputation", user.Reputation).Error
 	})
+}
+
+func GetExpiredBannedUsers(db *gorm.DB) ([]User, error) {
+	var users []User
+	now := time.Now()
+
+	err := db.Where("is_banned = ? AND current_ban_time IS NOT NULL AND current_ban_time > ? AND current_ban_time <= ?",
+		true, time.Time{}, now).Find(&users).Error
+	return users, err
+}
+
+func SuperUserToggle(db *gorm.DB, userId string) (bool, error) {
+	var isSuperUser bool
+
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var user User
+		if err := tx.First(&user, "user_id = ?", userId).Error; err != nil {
+			if !errors.Is(err, gorm.ErrRecordNotFound) {
+				log.Println("SuperUserToggle error:", err)
+			}
+			return err
+		}
+
+		isSuperUser = !user.IsSuperUser
+		return tx.Model(&user).Update("is_super_user", isSuperUser).Error
+	})
+	if err != nil {
+		return false, err
+	}
+
+	return isSuperUser, nil
+}
+
+func IsUserSuper(db *gorm.DB, userId string) (bool, error) {
+	var user User
+	err := db.First(&user, "user_id = ?", userId).Error
+	if err != nil {
+		return false, err
+	}
+	return user.IsSuperUser, nil
+}
+
+//////////////// reaction db
+
+func AddReactionRole(db *gorm.DB, guildID, channelID, messageID, roleId, emoji string) error {
+	rr := ReactionRole{
+		GuildId:   guildID,
+		ChannelId: channelID,
+		MessageId: messageID,
+		RoleId:    roleId,
+		Emoji:     emoji,
+	}
+
+	return db.Create(&rr).Error
+}
+
+func GetReactionRole(db *gorm.DB, messageID, emoji string) (*ReactionRole, error) {
+	var rr ReactionRole
+	err := db.Where("message_id = ? AND emoji = ?", messageID, emoji).First(&rr).Error
+	if err != nil {
+		return nil, err
+	}
+	return &rr, nil
 }

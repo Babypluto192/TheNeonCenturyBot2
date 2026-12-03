@@ -49,11 +49,11 @@ func GetUserBanCount(db *gorm.DB) func(*discordgo.Session, *discordgo.MessageCre
 			}
 
 			if targetID == m.Author.ID {
-				reputation, err := storage.GetUserBanCount(db, m.Author.ID)
+				banCount, err := storage.GetUserBanCount(db, m.Author.ID)
 				if err != nil {
 					return
 				}
-				_, err2 := d.ChannelMessageSend(m.ChannelID, "Your ban count is "+strconv.Itoa(reputation))
+				_, err2 := d.ChannelMessageSend(m.ChannelID, "Your ban count is "+strconv.Itoa(banCount))
 				if err2 != nil {
 					return
 				}
@@ -67,11 +67,11 @@ func GetUserBanCount(db *gorm.DB) func(*discordgo.Session, *discordgo.MessageCre
 			if !Filters.CreateUserFilter(db, m.ChannelID, d, targetID) {
 				return
 			}
-			reputation, err := storage.GetUserBanCount(db, targetID)
+			banCount, err := storage.GetUserBanCount(db, targetID)
 			if err != nil {
 				return
 			}
-			_, err2 := d.ChannelMessageSend(m.ChannelID, "User ban count is "+strconv.Itoa(reputation))
+			_, err2 := d.ChannelMessageSend(m.ChannelID, "User ban count is "+strconv.Itoa(banCount))
 			if err2 != nil {
 				return
 			}

@@ -9,7 +9,10 @@ import (
 
 func IsUserBannedFilter(db *gorm.DB, userId string, d *discordgo.Session, channelId string) bool {
 	if storage.IsUserBanned(db, userId) {
-		d.ChannelMessageSend(channelId, "You are not allowed to use commands")
+		_, err := d.ChannelMessageSend(channelId, "You are not allowed to use commands")
+		if err != nil {
+			return false
+		}
 		return false
 	}
 

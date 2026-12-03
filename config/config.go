@@ -14,8 +14,11 @@ const CommandPardonUser = "pardon_user"
 const CommandFilterToggle = "filter_toggle"
 const CommandDevChannelToggle = "dev_channel_toggle"
 const CommandReloadLore = "reload_lore"
-const CommandGetUserReputation = "get_user_reputation"
-const CommandGetUserBanCount = "get_user_ban_count"
+const CommandGetUserReputation = "reputation"
+const CommandGetUserBanCount = "get_ban_count"
+const CommandGetUserBanDuration = "get_ban_duration"
+const CommandSuperUserToggle = "superuser"
+const CommandSendGetRoleMessage = "give_role"
 const FilterPrompt = `You are a strict topic filter for a Discord bot dedicated to the Hearts of Iron 4 mod "The Neon Century".
 
 You will receive the official LORE DOCUMENT and a USER MESSAGE.
@@ -75,7 +78,7 @@ REASONING RULES:
 const firstModel = "baidu/ernie-5.5-flash-preview:free"
 const secondModel = "particle-ai/particle-1:free"
 const OffTopicOnlyRoleID = "1559592703652528150"
-const LogChannelId = "1576581471609683988"
+const LogChannelId = "1576587780631433409"
 const DiscordSymbolsLimit = 1950
 const NoLoreFilter = "NO_LORE"
 const OFFTOPICFilter = "OFFTOPIC"
@@ -86,3 +89,4 @@ const OFFTOPICForgivenessTime = 24 * time.Hour
 const SPAMForgivenessTime = 48 * time.Hour
 const ABUSEForgivenessTime = 72 * time.Hour
 const maxReputation = 150
+const ChannelToDeleteMessages = "1556041922001506409"

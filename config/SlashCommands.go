@@ -147,7 +147,66 @@ var SlashCommands = []*discordgo.ApplicationCommand{
 				Type:        discordgo.ApplicationCommandOptionUser,
 				Name:        "user",
 				Description: "user whose ban count you want to see",
+				Required:    false,
+			},
+		},
+	},
+	{
+		Name:        CommandGetUserBanDuration,
+		Description: "Sends how long you banned for, only can send for your ban",
+		Contexts:    &guildOnlyContexts,
+		Options: []*discordgo.ApplicationCommandOption{
+			{
+				Type:        discordgo.ApplicationCommandOptionUser,
+				Name:        "user",
+				Description: "user whose ban duration you want to see",
+				Required:    false,
+			},
+		},
+	},
+	{
+		Name:                     CommandSuperUserToggle,
+		Description:              "Makes user a superuser",
+		Contexts:                 &guildOnlyContexts,
+		DefaultMemberPermissions: &adminPerm,
+		Options: []*discordgo.ApplicationCommandOption{
+			{
+				Type:        discordgo.ApplicationCommandOptionUser,
+				Name:        "user",
+				Description: "user who will become superuser",
 				Required:    true,
+			},
+		},
+	},
+	{
+		Name:                     CommandSendGetRoleMessage,
+		Description:              "Send a message with reaction to get a role",
+		Contexts:                 &guildOnlyContexts,
+		DefaultMemberPermissions: &adminPerm,
+		Options: []*discordgo.ApplicationCommandOption{
+			{
+				Type:        discordgo.ApplicationCommandOptionString,
+				Name:        "message",
+				Description: "Message to send",
+				Required:    true,
+			},
+			{
+				Type:        discordgo.ApplicationCommandOptionRole,
+				Name:        "role",
+				Description: "Role for people to get",
+				Required:    true,
+			},
+			{
+				Type:        discordgo.ApplicationCommandOptionString,
+				Name:        "emoji",
+				Description: "Emoji for reactions",
+				Required:    true,
+			},
+			{
+				Type:        discordgo.ApplicationCommandOptionChannel,
+				Name:        "channel",
+				Description: "Channel for message",
+				Required:    false,
 			},
 		},
 	},

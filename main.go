@@ -1,6 +1,7 @@
 package main
 
 import (
+	"TheNeonCenturyBot2/Filters"
 	"TheNeonCenturyBot2/buttons"
 	"TheNeonCenturyBot2/cogs"
 	"TheNeonCenturyBot2/cogsslashcommands"
@@ -62,6 +63,7 @@ func main() {
 	}(discord)
 
 	err = discord.UpdateCustomStatus(config.CommandPrefix + "help")
+	Filters.StartAutoUnbaner(db, discord, os.Getenv("PUBLIC_SERVER"))
 	loadSlashCogs(discord, db, clients, ai)
 	fmt.Println("The Neon Century bot is running. Ready to summarize lore")
 	c := make(chan os.Signal, 1)
@@ -88,7 +90,7 @@ func allowedGuilds(d *discordgo.Session, g *discordgo.GuildCreate) {
 }
 
 func LoadCogs(discord *discordgo.Session, db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) {
-	discord.Identify.Intents = discordgo.IntentsGuilds | discordgo.IntentsGuildMessages | discordgo.IntentsMessageContent
+	discord.Identify.Intents = discordgo.IntentsGuilds | discordgo.IntentsGuildMessages | discordgo.IntentsMessageContent | discordgo.IntentsGuildMessageReactions
 	discord.AddHandler(allowedGuilds)
 	discord.AddHandler(cogs.Help)
 	discord.AddHandler(cogs.AllowChannel(db))
@@ -104,14 +106,18 @@ func LoadCogs(discord *discordgo.Session, db *gorm.DB, ai *genai.Client, clients
 	discord.AddHandler(cogs.ReloadLore(db))
 	discord.AddHandler(cogs.GetUserReputation(db))
 	discord.AddHandler(cogs.GetUserBanCount(db))
-
+	discord.AddHandler(cogs.GetUserBanDuration(db))
+	discord.AddHandler(cogs.SuperUserToggle(db))
+	discord.AddHandler(cogs.DeleteMessageUnlessItsCommand)
+	discord.AddHandler(cogs.ReactionRoleAdd(db))
+	discord.AddHandler(cogs.ReactionRoleRemove(db))
 	log.Println("Loaded Cogs")
 }
 
 func loadSlashCogs(discord *discordgo.Session, db *gorm.DB, clients []*openrouter.Client, ai *genai.Client) {
-	//devServer := os.Getenv("DEV_SERVER")
+	devServer := os.Getenv("DEV_SERVER")
 
-	_, err := discord.ApplicationCommandBulkOverwrite(discord.State.User.ID, "", config.SlashCommands)
+	_, err := discord.ApplicationCommandBulkOverwrite(discord.State.User.ID, devServer, config.SlashCommands)
 	if err != nil {
 		log.Fatalf("Cannot register slash commands: %v", err)
 	}
@@ -128,6 +134,8 @@ func loadSlashCogs(discord *discordgo.Session, db *gorm.DB, clients []*openroute
 	discord.AddHandler(cogsslashcommands.AskSlash(db, ai, clients))
 	discord.AddHandler(cogsslashcommands.SaySlash(db, ai, clients))
 	discord.AddHandler(cogsslashcommands.PardonUserSlash(db))
+	discord.AddHandler(cogsslashcommands.GetUserBanDurationSlashCommands(db))
+	discord.AddHandler(cogsslashcommands.SendMessageToGetRole(db))
 	log.Println("Loaded Slash Cogs")
 }
 

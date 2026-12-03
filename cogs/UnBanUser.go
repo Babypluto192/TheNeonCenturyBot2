@@ -121,7 +121,18 @@ func UnBanUser(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCreat
 				return
 			}
 
-			//err = storage.CleanUserViolations(db, targetID)
+			err = storage.PardonUser(db, targetID)
+			if err != nil {
+				log.Println(err)
+				return
+			}
+
+			err = Filters.RemoveOffTopicOnlyRole(d, m.GuildID, targetID)
+			if err != nil {
+				log.Println(err)
+				return
+			}
+
 			if err != nil {
 				log.Println(err)
 				_, err2 := d.ChannelMessageSend(m.ChannelID, "User has been unbanned, but history wasn't cleared.")

@@ -102,6 +102,18 @@ func UnBanUserSlash(db *gorm.DB) func(*discordgo.Session, *discordgo.Interaction
 			return
 		}
 
+		err := storage.PardonUser(db, targetUser.ID)
+		if err != nil {
+			log.Println(err)
+			return
+		}
+
+		err = Filters.RemoveOffTopicOnlyRole(d, i.GuildID, targetUser.ID)
+		if err != nil {
+			log.Println(err)
+			return
+		}
+
 		reply(fmt.Sprintf("User <@%s> has been unbanned", targetUser.ID), false)
 
 		logMsg := fmt.Sprintf("%s unbanned user <@%s>", i.Member.User.Username, targetUser.ID)

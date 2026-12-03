@@ -115,7 +115,13 @@ func SaySlash(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(
 		}
 
 		prompt := config.TNCBotPrompt
-		if storage.IsDevChannel(db, i.ChannelID) {
+		isSuperUser, err3 := storage.IsUserSuper(db, i.Member.User.ID)
+		isAdmin := config.IsAdmin(d, i.Member.User.ID, i.ChannelID)
+		if err3 != nil {
+			log.Println(err3)
+			return
+		}
+		if storage.IsDevChannel(db, i.ChannelID) || isSuperUser || isAdmin {
 			prompt = config.TNCBotPromptDevServer
 		}
 
@@ -149,7 +155,7 @@ func SaySlash(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(
 			}
 		}
 
-		if !storage.IsChanelFiltered(db, i.ChannelID) {
+		if !storage.IsChanelFiltered(db, i.ChannelID) || isSuperUser || isAdmin {
 			sendAudio()
 			return
 		}
@@ -162,9 +168,9 @@ func SaySlash(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(
 
 		log.Println("Filter answer:", userFilteredQuestion)
 
-		isAllowed, err := Filters.FilterJailBreakAttempt(db, userFilteredQuestion, i.Member.User.ID)
-		if err != nil {
-			log.Println("FilterJailBreakAttempt error:", err)
+		isAllowed, err2 := Filters.FilterJailBreakAttempt(db, userFilteredQuestion, i.Member.User.ID)
+		if err2 != nil {
+			log.Println("FilterJailBreakAttempt error:", err2)
 			editReply("Something went wrong while filtering.")
 			return
 		}

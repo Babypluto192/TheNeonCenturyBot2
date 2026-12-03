@@ -89,7 +89,7 @@ func BanUser(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCreate)
 					return
 				}
 			}
-			err := Filters.AddOffTopicOnlyRole(d, m.GuildID, m.Author.ID)
+			err := Filters.AddOffTopicOnlyRole(d, m.GuildID, targetID)
 			if err != nil {
 				return
 			}

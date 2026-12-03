@@ -88,12 +88,17 @@ func Ask(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(*disc
 			return
 		}
 		prompt := config.TNCBotPrompt
-
-		if storage.IsDevChannel(db, m.ChannelID) {
+		isSuperUser, err3 := storage.IsUserSuper(db, m.Author.ID)
+		isAdmin := config.IsAdmin(d, m.Author.ID, m.ChannelID)
+		if err3 != nil {
+			log.Println(err3)
+			return
+		}
+		if storage.IsDevChannel(db, m.ChannelID) || isSuperUser || isAdmin {
 			prompt = config.TNCBotPromptDevServer
 		}
 
-		if !storage.IsChanelFiltered(db, m.ChannelID) {
+		if !storage.IsChanelFiltered(db, m.ChannelID) || isSuperUser || isAdmin {
 			log.Println(m.Author.Username, "asks", question)
 			stopTyping := startTyping(d, m.ChannelID)
 			response := config.GenerateResponse(m.GuildID, question, clients, prompt)

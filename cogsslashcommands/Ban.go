@@ -68,6 +68,10 @@ func BanUserSlash(db *gorm.DB) func(*discordgo.Session, *discordgo.InteractionCr
 			return
 		}
 		targetUser := userOpt.UserValue(d)
+		if targetUser == nil {
+			reply("User not found", true)
+			return
+		}
 
 		if targetUser.ID == i.Member.User.ID {
 			reply("You can't ban yourself [baka](https://klipy.com/gifs/nanami-aoyama-nanami)", true)
@@ -78,7 +82,7 @@ func BanUserSlash(db *gorm.DB) func(*discordgo.Session, *discordgo.InteractionCr
 			reply("You can't ban bot [baka](https://klipy.com/gifs/nanami-aoyama-nanami)", true)
 			return
 		}
-		if !filters.CreateUserFilterSlashCommands(db, i.ChannelID, d, i.Member.User.ID, i) {
+		if !filters.CreateUserFilterSlashCommands(db, i.ChannelID, d, targetUser.ID, i) {
 			return
 		}
 
@@ -116,10 +120,14 @@ func BanUserSlash(db *gorm.DB) func(*discordgo.Session, *discordgo.InteractionCr
 		}
 
 		reply(fmt.Sprintf("User <@%s> has been banned %s.", targetUser.ID, durationText), false)
-
+		err := Filters.AddOffTopicOnlyRole(d, i.GuildID, targetUser.ID)
+		if err != nil {
+			log.Println("BanUserSlash add off topic role error:", err)
+			reply("Failed to add off topic role to the bot.", true)
+		}
 		logMsg := fmt.Sprintf("%s banned user <@%s> (%s)", i.Member.User.Username, targetUser.ID, durationText)
-		if _, err := d.ChannelMessageSend(config.LogChannelId, logMsg); err != nil {
-			log.Println("LogChannelId send error:", err)
+		if _, err2 := d.ChannelMessageSend(config.LogChannelId, logMsg); err != nil {
+			log.Println("LogChannelId send error:", err2)
 		}
 	}
 }
