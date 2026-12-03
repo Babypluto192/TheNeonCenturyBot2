@@ -115,9 +115,9 @@ func LoadCogs(discord *discordgo.Session, db *gorm.DB, ai *genai.Client, clients
 }
 
 func loadSlashCogs(discord *discordgo.Session, db *gorm.DB, clients []*openrouter.Client, ai *genai.Client) {
-	devServer := os.Getenv("DEV_SERVER")
+	//devServer := os.Getenv("DEV_SERVER")
 
-	_, err := discord.ApplicationCommandBulkOverwrite(discord.State.User.ID, devServer, config.SlashCommands)
+	_, err := discord.ApplicationCommandBulkOverwrite(discord.State.User.ID, "", config.SlashCommands)
 	if err != nil {
 		log.Fatalf("Cannot register slash commands: %v", err)
 	}
