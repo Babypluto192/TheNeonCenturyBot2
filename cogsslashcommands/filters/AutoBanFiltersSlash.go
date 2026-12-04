@@ -100,17 +100,11 @@ func AutoBanFilterSlashCommands(db *gorm.DB, channelId string, d *discordgo.Sess
 func GetAutoBanDuration(banCount int) time.Duration {
 	switch banCount {
 	case 0:
-		return 15 * time.Minute
+		return 60 * time.Minute
 	case 1:
-		return 30 * time.Minute
-	case 2:
-		return 2 * time.Hour
-	case 3:
-		return 6 * time.Hour
-	case 4:
 		return 24 * time.Hour
-	case 5:
-		return 7 * 24 * time.Hour
+	case 2:
+		return 24 * 7 * time.Hour
 	default:
 		return 0
 	}

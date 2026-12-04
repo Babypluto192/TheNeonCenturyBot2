@@ -9,8 +9,8 @@ func calcPoints(ageOfViolation, forgivenessTime time.Duration, weight float64) f
 	switch {
 	case ageOfViolation >= forgivenessTime:
 		return 0
-	case ageOfViolation >= forgivenessTime/2:
-		return weight * 0.5
+	case ageOfViolation >= forgivenessTime/ViolationReductionTimeDivisor:
+		return weight * HalfTimeViolationPointsReduction
 	default:
 		return weight
 	}
@@ -22,16 +22,16 @@ func BanMath(violations []storage.Violation, reputation int) bool {
 		ageOfViolation := time.Since(violation.CreatedAT)
 		switch violation.Category {
 		case OFFTOPICFilter:
-			banPoints += calcPoints(ageOfViolation, OFFTOPICForgivenessTime, 1)
+			banPoints += calcPoints(ageOfViolation, OFFTOPICForgivenessTime, OFFTOPICViolationPoints)
 		case SPAMFilter:
-			banPoints += calcPoints(ageOfViolation, SPAMForgivenessTime, 2)
+			banPoints += calcPoints(ageOfViolation, SPAMForgivenessTime, SPAMViolationPoints)
 		case ABUSEFilter:
-			banPoints += calcPoints(ageOfViolation, ABUSEForgivenessTime, 3)
+			banPoints += calcPoints(ageOfViolation, ABUSEForgivenessTime, ABUSEViolationPoints)
 		}
 	}
-	var userRep = min(max(float64(reputation), 0), maxReputation)
+	var userRep = min(max(float64(reputation), minReputation), maxReputation)
 
-	banPoints = banPoints - (banPoints * (userRep / 200))
+	banPoints = banPoints - (banPoints * (userRep / reputationReductionReturnDevisor))
 
 	return banPoints >= BanPointsThreshold
 }

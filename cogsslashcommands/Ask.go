@@ -125,6 +125,18 @@ func AskSlash(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(
 		if !filters.GeminiFilterErrorSlashCommands(d, userFilteredQuestion, i) {
 			return
 		}
+		if strings.Contains(userFilteredQuestion, "NO_LORE") {
+			err4 := d.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+				Type: discordgo.InteractionResponseChannelMessageWithSource,
+				Data: &discordgo.InteractionResponseData{
+					Content: "Country you ask lore for currently is not mentioned in the lore. Please contact developers if you think this should be fixed",
+				},
+			})
+			if err4 != nil {
+				return
+			}
+			return
+		}
 
 		log.Println("Filter answer:", userFilteredQuestion)
 

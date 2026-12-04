@@ -113,6 +113,14 @@ func Ask(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(*disc
 			return
 		}
 
+		if strings.Contains(userFilteredQuestion, "NO_LORE") {
+			_, err4 := d.ChannelMessageSend(m.ChannelID, "Country you ask lore for currently is not mentioned in the lore. Please contact developers if you think this should be fixed")
+			if err4 != nil {
+				return
+			}
+			return
+		}
+
 		log.Println("Filter answer:", userFilteredQuestion)
 
 		isAllowed, err3 := Filters.FilterJailBreakAttempt(db, userFilteredQuestion, m.Author.ID)

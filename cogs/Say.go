@@ -125,6 +125,13 @@ func Say(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(*disc
 		}
 
 		userFilteredQuestion := config.GeminiFitler(ai, config.FilterPrompt, question, doc)
+		if strings.Contains(userFilteredQuestion, "NO_LORE") {
+			_, err4 := d.ChannelMessageSend(m.ChannelID, "Country you ask lore for currently is not mentioned in the lore. Please contact developers if you think this should be fixed")
+			if err4 != nil {
+				return
+			}
+			return
+		}
 
 		if !Filters.GeminiFilterError(m.ChannelID, d, userFilteredQuestion) {
 			return

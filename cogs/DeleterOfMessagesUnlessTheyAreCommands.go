@@ -23,17 +23,12 @@ func DeleteMessageUnlessItsCommand(d *discordgo.Session, m *discordgo.MessageCre
 	}
 
 	for _, command := range config.SlashCommands {
-		if strings.HasPrefix(m.Content, "/"+command.Name) {
-			break
-			return
-		}
 		if strings.HasPrefix(m.Content, config.CommandPrefix+command.Name) {
-			break
 			return
 		}
 	}
 
 	if err := d.ChannelMessageDelete(m.ChannelID, m.ID); err != nil {
-		log.Fatalf("Error deleting message: %v", err)
+		log.Printf("Error deleting message: %v", err)
 	}
 }
