@@ -2,7 +2,7 @@ package config
 
 import "time"
 
-const CommandPrefix = "!!"
+const CommandPrefix = ">"
 const CommandHelp = "help"
 const CommandAllowChannelNew = "allow_channel"
 const CommandDisallowChannelNew = "disallow_channel"
@@ -79,7 +79,7 @@ REASONING RULES:
 const firstModel = "nvidia/nemotron-3-ultra-550b-a55b"
 const secondModel = "particle-ai/particle-1:free"
 const OffTopicOnlyRoleID = "1559592703652528150"
-const LogChannelId = "1576581471609683988"
+const LogChannelId = "1576587780631433409"
 const DiscordSymbolsLimit = 1950
 const NoLoreFilter = "NO_LORE"
 const OFFTOPICFilter = "OFFTOPIC"
