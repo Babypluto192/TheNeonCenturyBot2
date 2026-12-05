@@ -2,7 +2,6 @@ package config
 
 import (
 	"context"
-	"errors"
 	"log"
 	"regexp"
 	"strings"
@@ -10,6 +9,7 @@ import (
 	"time"
 
 	"github.com/revrost/go-openrouter"
+	"github.com/sashabaranov/go-openai"
 )
 
 var (
@@ -18,52 +18,46 @@ var (
 	thinkRe   = regexp.MustCompile(`(?s)<think>.*?</think>`)
 )
 
-func GenerateResponse(guildId, question string, clients []*openrouter.Client, prompt string) string {
-
+func GenerateResponse(guildId, question string, clients []*openrouter.Client, prompt string, nvidiaClient *openai.Client) string {
+	if nvidiaClient == nil {
+		log.Println("nvidia client is nil")
+		return "Something went wrong, Sorry!"
+	}
 	doc, err := LoadDocument()
 	if err != nil {
 		return "Something went wrong, Sorry!"
 	}
 
-	req := openrouter.ChatCompletionRequest{
-		Model:       "openrouter/free",
+	req := openai.ChatCompletionRequest{
+		Model:       firstModel,
 		Temperature: 0.2,
-		Messages: []openrouter.ChatCompletionMessage{
-			openrouter.SystemMessage(prompt + "\n\n=== DOCUMENT === \n\n" + doc),
-			openrouter.UserMessage(question),
+		Messages: []openai.ChatCompletionMessage{
+			{
+				Role:    openai.ChatMessageRoleSystem,
+				Content: prompt + "\n\n=== DOCUMENT === \n\n" + doc,
+			},
+			{
+				Role:    openai.ChatMessageRoleUser,
+				Content: question,
+			},
 		},
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Second)
+	defer cancel()
 
-	keyMu.Lock()
-	startIdx := activeIdx
-	keyMu.Unlock()
+	resp, err2 := nvidiaClient.CreateChatCompletion(ctx, req)
+	if err2 != nil {
+		log.Println(err2)
+		return "Something went wrong, Sorry!"
+	}
 
-	for i := range clients {
-		idx := (startIdx + i) % len(clients)
-		client := clients[idx]
-
-		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-
-		resp, err := client.CreateChatCompletion(ctx, req)
-		cancel()
-
-		if err == nil && len(resp.Choices) > 0 {
-			answer := thinkRe.ReplaceAllString(resp.Choices[0].Message.Content.Text, "")
-			answer = strings.TrimSpace(answer)
-			if answer != "" {
-				log.Printf("[OK] model=%s key#%d", resp.Model, idx+1)
-				keyMu.Lock()
-				activeIdx = idx
-				keyMu.Unlock()
-				return answer
-			}
+	if len(resp.Choices) > 0 {
+		answer := thinkRe.ReplaceAllString(resp.Choices[0].Message.Content, "")
+		answer = strings.TrimSpace(answer)
+		if answer != "" {
+			log.Printf("[OK] model=%s", resp.Model)
+			return answer
 		}
-
-		log.Println("OpenRouter key error:", idx+1, err)
-		if errors.Is(err, context.DeadlineExceeded) {
-			break
-		}
-
 	}
 
 	return "Something went wrong, Sorry, Try again or contact devs"

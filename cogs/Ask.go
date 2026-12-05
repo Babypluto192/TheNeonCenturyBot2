@@ -12,11 +12,12 @@ import (
 
 	"github.com/bwmarrin/discordgo"
 	"github.com/revrost/go-openrouter"
+	"github.com/sashabaranov/go-openai"
 	"google.golang.org/genai"
 	"gorm.io/gorm"
 )
 
-func Ask(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(*discordgo.Session, *discordgo.MessageCreate) {
+func Ask(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client, nvidiaAPiClient *openai.Client) func(*discordgo.Session, *discordgo.MessageCreate) {
 	return func(d *discordgo.Session, m *discordgo.MessageCreate) {
 		if !Filters.AntiBotFilter(d, m.Author.ID) {
 			return
@@ -101,7 +102,7 @@ func Ask(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(*disc
 		if !storage.IsChanelFiltered(db, m.ChannelID) || isSuperUser || isAdmin {
 			log.Println(m.Author.Username, "asks", question)
 			stopTyping := startTyping(d, m.ChannelID)
-			response := config.GenerateResponse(m.GuildID, question, clients, prompt)
+			response := config.GenerateResponse(m.GuildID, question, clients, prompt, nvidiaAPiClient)
 			stopTyping()
 			config.SendResponseFromBot(response, m.ChannelID, d)
 			return
@@ -144,7 +145,7 @@ func Ask(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(*disc
 
 		log.Println(m.Author.Username, "asks", question)
 		stopTyping := startTyping(d, m.ChannelID)
-		response := config.GenerateResponse(m.GuildID, question, clients, prompt)
+		response := config.GenerateResponse(m.GuildID, question, clients, prompt, nvidiaAPiClient)
 		stopTyping()
 		config.SendResponseFromBot(response, m.ChannelID, d)
 		return

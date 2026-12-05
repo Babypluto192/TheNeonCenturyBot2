@@ -16,6 +16,7 @@ import (
 	"github.com/bwmarrin/discordgo"
 	"github.com/joho/godotenv"
 	"github.com/revrost/go-openrouter"
+	"github.com/sashabaranov/go-openai"
 	"google.golang.org/genai"
 	"gorm.io/gorm"
 )
@@ -44,12 +45,13 @@ func main() {
 		log.Fatal("BOT_TOKEN environment variable not set")
 	}
 	clients := MainAI()
+	NvidiaClient := NvidiaApiClient()
 
 	discord, err := discordgo.New("Bot " + token)
 	if err != nil {
 		log.Fatal("Error creating Discord session: ", err)
 	}
-	LoadCogs(discord, db, ai, clients)
+	LoadCogs(discord, db, ai, clients, NvidiaClient)
 
 	err = discord.Open()
 	if err != nil {
@@ -64,7 +66,7 @@ func main() {
 
 	err = discord.UpdateCustomStatus(config.CommandPrefix + "help")
 	Filters.StartAutoUnbaner(db, discord, os.Getenv("PUBLIC_SERVER"))
-	loadSlashCogs(discord, db, clients, ai)
+	loadSlashCogs(discord, db, clients, ai, NvidiaClient)
 	fmt.Println("The Neon Century bot is running. Ready to summarize lore")
 	c := make(chan os.Signal, 1)
 	signal.Notify(c, os.Interrupt)
@@ -89,7 +91,7 @@ func allowedGuilds(d *discordgo.Session, g *discordgo.GuildCreate) {
 	}
 }
 
-func LoadCogs(discord *discordgo.Session, db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) {
+func LoadCogs(discord *discordgo.Session, db *gorm.DB, ai *genai.Client, clients []*openrouter.Client, nvidiaClient *openai.Client) {
 	discord.Identify.Intents = discordgo.IntentsGuilds | discordgo.IntentsGuildMessages | discordgo.IntentsMessageContent | discordgo.IntentsGuildMessageReactions
 	discord.AddHandler(allowedGuilds)
 	discord.AddHandler(cogs.Help)
@@ -97,8 +99,8 @@ func LoadCogs(discord *discordgo.Session, db *gorm.DB, ai *genai.Client, clients
 	discord.AddHandler(cogs.DisAllowChannel(db))
 	discord.AddHandler(cogs.BanUser(db))
 	discord.AddHandler(cogs.UnBanUser(db))
-	discord.AddHandler(cogs.Ask(db, ai, clients))
-	discord.AddHandler(cogs.Say(db, ai, clients))
+	discord.AddHandler(cogs.Ask(db, ai, clients, nvidiaClient))
+	discord.AddHandler(cogs.Say(db, ai, clients, nvidiaClient))
 	discord.AddHandler(cogs.PardonUser(db))
 	discord.AddHandler(buttons.BanButton(db))
 	discord.AddHandler(cogs.FilterToggle(db))
@@ -114,10 +116,10 @@ func LoadCogs(discord *discordgo.Session, db *gorm.DB, ai *genai.Client, clients
 	log.Println("Loaded Cogs")
 }
 
-func loadSlashCogs(discord *discordgo.Session, db *gorm.DB, clients []*openrouter.Client, ai *genai.Client) {
-	//devServer := os.Getenv("DEV_SERVER")
+func loadSlashCogs(discord *discordgo.Session, db *gorm.DB, clients []*openrouter.Client, ai *genai.Client, nvidiaClient *openai.Client) {
+	devServer := os.Getenv("DEV_SERVER")
 
-	_, err := discord.ApplicationCommandBulkOverwrite(discord.State.User.ID, "", config.SlashCommands)
+	_, err := discord.ApplicationCommandBulkOverwrite(discord.State.User.ID, devServer, config.SlashCommands)
 	if err != nil {
 		log.Fatalf("Cannot register slash commands: %v", err)
 	}
@@ -131,11 +133,12 @@ func loadSlashCogs(discord *discordgo.Session, db *gorm.DB, clients []*openroute
 	discord.AddHandler(cogsslashcommands.ReloadLoreSlash(db))
 	discord.AddHandler(cogsslashcommands.GetUserReputationSlashCommands(db))
 	discord.AddHandler(cogsslashcommands.GetUserBanCountSlashCommands(db))
-	discord.AddHandler(cogsslashcommands.AskSlash(db, ai, clients))
-	discord.AddHandler(cogsslashcommands.SaySlash(db, ai, clients))
+	discord.AddHandler(cogsslashcommands.AskSlash(db, ai, clients, nvidiaClient))
+	discord.AddHandler(cogsslashcommands.SaySlash(db, ai, clients, nvidiaClient))
 	discord.AddHandler(cogsslashcommands.PardonUserSlash(db))
 	discord.AddHandler(cogsslashcommands.GetUserBanDurationSlashCommands(db))
 	discord.AddHandler(cogsslashcommands.SendMessageToGetRole(db))
+	discord.AddHandler(cogsslashcommands.SuperUserToggle(db))
 	log.Println("Loaded Slash Cogs")
 }
 
@@ -161,4 +164,15 @@ func MainAI() []*openrouter.Client {
 	}
 
 	return clients
+}
+
+func NvidiaApiClient() *openai.Client {
+	token := os.Getenv("NVIDIA_API_KEY")
+	if token == "" {
+		log.Println("NVIDIA_API_KEY environment variable not set")
+		return nil
+	}
+	cfg := openai.DefaultConfig(token)
+	cfg.BaseURL = "https://integrate.api.nvidia.com/v1"
+	return openai.NewClientWithConfig(cfg)
 }

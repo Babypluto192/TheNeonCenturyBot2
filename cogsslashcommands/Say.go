@@ -11,16 +11,13 @@ import (
 
 	"github.com/bwmarrin/discordgo"
 	"github.com/revrost/go-openrouter"
+	"github.com/sashabaranov/go-openai"
 	"google.golang.org/genai"
 	"gorm.io/gorm"
 )
 
-func SaySlash(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(*discordgo.Session, *discordgo.InteractionCreate) {
+func SaySlash(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client, nvidiaAPiClient *openai.Client) func(*discordgo.Session, *discordgo.InteractionCreate) {
 	return func(d *discordgo.Session, i *discordgo.InteractionCreate) {
-		if i.Member == nil || i.Member.User == nil {
-			return
-		}
-
 		if !Filters.AntiBotFilter(d, i.Member.User.ID) {
 			return
 		}
@@ -127,7 +124,7 @@ func SaySlash(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(
 
 		sendAudio := func() {
 			log.Println(i.Member.User.Username, "asks", question)
-			response := config.GenerateResponse(i.GuildID, question, clients, prompt)
+			response := config.GenerateResponse(i.GuildID, question, clients, prompt, nvidiaAPiClient)
 			if strings.TrimSpace(response) == "" {
 				editReply("AI returned an empty response.")
 				return

@@ -10,11 +10,12 @@ import (
 
 	"github.com/bwmarrin/discordgo"
 	"github.com/revrost/go-openrouter"
+	"github.com/sashabaranov/go-openai"
 	"google.golang.org/genai"
 	"gorm.io/gorm"
 )
 
-func AskSlash(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(*discordgo.Session, *discordgo.InteractionCreate) {
+func AskSlash(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client, nvidiaAPiClient *openai.Client) func(*discordgo.Session, *discordgo.InteractionCreate) {
 	return func(d *discordgo.Session, i *discordgo.InteractionCreate) {
 		if !Filters.AntiBotFilter(d, i.Member.User.ID) {
 			return
@@ -115,7 +116,7 @@ func AskSlash(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(
 
 		if !storage.IsChanelFiltered(db, i.ChannelID) || isSuperUser || isAdmin {
 			log.Println(i.Member.User.Username, "asks", question)
-			response := config.GenerateResponse(i.GuildID, question, clients, prompt)
+			response := config.GenerateResponse(i.GuildID, question, clients, prompt, nvidiaAPiClient)
 			filters.SendResponseFromBotSlash(response, i, d)
 			return
 		}
@@ -159,7 +160,7 @@ func AskSlash(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client) func(
 		}
 
 		log.Println(i.Member.User.Username, "asks", question)
-		response := config.GenerateResponse(i.GuildID, question, clients, prompt)
+		response := config.GenerateResponse(i.GuildID, question, clients, prompt, nvidiaAPiClient)
 		filters.SendResponseFromBotSlash(response, i, d)
 		return
 	}
