@@ -82,7 +82,7 @@ func Ask(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client, nvidiaAPiC
 		if !Filters.AutoBanFilter(db, m.ChannelID, d, m.Author.ID, m.GuildID) {
 			return
 		}
-
+		config.SyncUsername(db, m.Author.ID, m.Author.Username)
 		doc, err := config.GetCachedDocument()
 		if err != nil {
 			log.Println(err)

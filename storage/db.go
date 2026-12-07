@@ -30,6 +30,7 @@ type User struct {
 	BanCount       int
 	IsSuperUser    bool
 	CurrentBanTime time.Time
+	Username       string `gorm:"default:''"`
 }
 
 type ReactionRole struct {

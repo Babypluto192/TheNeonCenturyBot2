@@ -40,7 +40,7 @@ func AskSlash(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client, nvidi
 		if !filters.IsUserBannedFilter(db, i.Member.User.ID, d, i) {
 			return
 		}
-
+		config.SyncUsername(db, i.Member.User.ID, i.Member.User.Username)
 		var question string
 		for _, o := range data.Options {
 			if o.Name == "question" {

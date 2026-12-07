@@ -209,53 +209,29 @@ async function loadUsers() {
 }
 
 function renderUsers() {
-    const q = document.getElementById("userSearch").value.trim();
-    const list = q ? cachedUsers.filter(u => String(u.UserId || "").includes(q)) : cachedUsers;
+    const q = document.getElementById("userSearch").value.trim().toLowerCase();
+    const list = q
+        ? cachedUsers.filter(u =>
+            String(u.UserId || "").toLowerCase().includes(q) ||
+            String(u.Username || "").toLowerCase().includes(q)
+        )
+        : cachedUsers;
+
     document.getElementById("usersBody").innerHTML = list.map(u => `
     <tr>
-      <td><code>${esc(u.UserId)}</code></td>
+      <td>
+        ${u.Username ? `<div class="fw-semibold">${esc(u.Username)}</div>` : ""}
+        <code class="small text-secondary">${esc(u.UserId)}</code>
+      </td>
       <td>${u.IsBanned ? '<span class="badge text-bg-danger">BANNED</span>' : '<span class="badge text-bg-success">ACTIVE</span>'}</td>
       <td>
         ${u.IsAdmin ? '<span class="badge text-bg-primary">Admin</span>' : ''}
         ${u.IsSuperUser ? '<span class="badge text-bg-info">SuperUser</span>' : ''}
       </td>
-      <td>
-        <div class="input-group input-group-sm" style="width: 120px;">
-          <input type="number" class="form-control" id="rep-${esc(u.UserId)}" value="${u.Reputation ?? 0}" />
-          <button class="btn btn-outline-secondary" onclick="userAct('${esc(u.UserId)}','set_rep')">OK</button>
-        </div>
-      </td>
+      <td>${u.Reputation ?? 0}</td>
       <td>${u.BanCount ?? 0}</td>
-      <td>
-        <div class="btn-group btn-group-sm">
-          ${u.IsBanned
-        ? `<button class="btn btn-outline-success" onclick="userAct('${esc(u.UserId)}','unban')">Unban</button>`
-        : `<button class="btn btn-outline-danger" onclick="banPrompt('${esc(u.UserId)}')">Ban</button>`}
-          <button class="btn btn-outline-info" onclick="userAct('${esc(u.UserId)}','superuser')">SuperUser</button>
-          <button class="btn btn-outline-warning" onclick="userAct('${esc(u.UserId)}','pardon')">Pardon</button>
-        </div>
-      </td>
     </tr>
   `).join("");
-}
-
-function banPrompt(userId) {
-    const h = prompt("Ban duration in hours? (0 = permanent)", "24");
-    if (h === null) return;
-    userAct(userId, "ban", Number(h) || 0);
-}
-
-async function userAct(userId, action, hours = 0) {
-    const repEl = document.getElementById("rep-" + userId);
-    const res = await fetch("/api/db/users/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: userId, action, hours, reputation: repEl ? Number(repEl.value) : 0 })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) return showToast(data.error || "Action endpoint not configured", true);
-    showToast("Done: " + action);
-    loadUsers();
 }
 
 async function loadChannels() {
@@ -267,29 +243,8 @@ async function loadChannels() {
       <td><code>${esc(c.ChannelId)}</code></td>
       <td>${c.IsChannelFiltered ? '<span class="badge text-bg-success">ON</span>' : '<span class="badge text-bg-secondary">OFF</span>'}</td>
       <td>${c.IsChannelDev ? '<span class="badge text-bg-info">DEV</span>' : '<span class="badge text-bg-secondary">Public</span>'}</td>
-      <td>
-        <div class="btn-group btn-group-sm">
-          <button class="btn btn-outline-light" onclick="channelAction('${esc(c.ChannelId)}','toggle_filter')">Filter</button>
-          <button class="btn btn-outline-info" onclick="channelAction('${esc(c.ChannelId)}','toggle_dev')">Dev</button>
-          <button class="btn btn-outline-danger" onclick="channelAction('${esc(c.ChannelId)}','delete')">Delete</button>
-        </div>
-      </td>
     </tr>
   `).join("");
-}
-
-async function channelAction(channelId, action) {
-    if (!channelId) return;
-    const res = await fetch("/api/db/channels", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ channel_id: channelId.trim(), action })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) return showToast(data.error || "Channel endpoint not configured", true);
-    document.getElementById("newChannelId").value = "";
-    showToast("Channel updated");
-    loadChannels();
 }
 
 async function loadAllTables() {

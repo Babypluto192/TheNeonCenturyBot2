@@ -83,6 +83,7 @@ func main() {
 	if logFile == "" {
 		logFile = "bot.txt"
 	}
+	config.BackfillUsernames(db, discord)
 	admin.NewServer(db, discord, ":8080", logFile).Start()
 	c := make(chan os.Signal, 1)
 	signal.Notify(c, os.Interrupt)
