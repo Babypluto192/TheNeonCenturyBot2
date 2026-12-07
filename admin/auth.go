@@ -32,10 +32,10 @@ type AuthManager struct {
 	redirectURI  string
 	secret       []byte
 	allowedIDs   map[string]bool
-	discord      *discordgo.Session
+	bot          *BotController
 }
 
-func NewAuthManager(d *discordgo.Session) *AuthManager {
+func NewAuthManager(bot *BotController) *AuthManager {
 	allowed := make(map[string]bool)
 	for _, id := range strings.Split(os.Getenv("ADMIN_USER_IDS"), ",") {
 		id := strings.TrimSpace(id)
@@ -55,7 +55,7 @@ func NewAuthManager(d *discordgo.Session) *AuthManager {
 		redirectURI:  os.Getenv("DISCORD_REDIRECT_URI"),
 		secret:       []byte(secret),
 		allowedIDs:   allowed,
-		discord:      d,
+		bot:          bot,
 	}
 }
 
@@ -214,19 +214,19 @@ func (am *AuthManager) isAuthorized(userID string) bool {
 	if len(am.allowedIDs) > 0 {
 		return am.allowedIDs[userID]
 	}
-
+	d := am.bot.Session()
 	devGuild := os.Getenv("DEV_SERVER")
-	if am.discord == nil || devGuild == "" {
+	if am.bot == nil || devGuild == "" {
 		log.Print("No dev server configure or discord is disabled.")
 		return false
 	}
 
-	member, err := am.discord.GuildMember(devGuild, userID)
+	member, err := d.GuildMember(devGuild, userID)
 	if err != nil {
 		log.Print("Error getting member from discord: ", err)
 		return false
 	}
-	guild, err2 := am.discord.State.Guild(devGuild)
+	guild, err2 := d.State.Guild(devGuild)
 	if err2 != nil {
 		log.Print("Error getting guild from discord: ", err2)
 		return false

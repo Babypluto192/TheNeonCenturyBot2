@@ -66,13 +66,10 @@
                     <li class="nav-item">
                         <button class="nav-link" onclick="switchTab('channels', this)">Channels</button>
                     </li>
-                    <li class="nav-item">
-                        <button class="nav-link" onclick="switchTab('alldb', this)">All DB</button>
-                    </li>
                 </ul>
 
-                <div id="botPowerBar" class="d-none d-flex align-items-center gap-2 me-4">
-                    <span id="botStatusBadge" class="badge text-bg-secondary">...</span>
+                <div id="botPowerBar" class="d-flex align-items-center gap-2 me-4">
+                    <span id="botStatusBadge" class="badge text-bg-secondary">UNKNOWN</span>
                     <small id="botUptime" class="text-secondary"></small>
                     <div class="btn-group btn-group-sm">
                         <button class="btn btn-outline-success" onclick="botPower('start')">Start</button>
@@ -95,6 +92,7 @@
         <section id="tab-config" class="tab-pane-custom">
             <div class="d-flex flex-wrap gap-2 mb-4">
                 <button class="btn btn-success fw-semibold" onclick="saveConfig()">Save & Apply (Hot Reload)</button>
+                <button class="btn btn-warning fw-semibold" onclick="botPower('restart')">Restart Bot</button>
                 <button class="btn btn-outline-info" onclick="reloadLore()">Reload Lore Cache</button>
                 <button class="btn btn-outline-light" onclick="syncCommands()">Sync Slash Commands</button>
             </div>
@@ -171,28 +169,6 @@
                         </thead>
                         <tbody id="channelsBody"></tbody>
                     </table>
-                </div>
-            </div>
-        </section>
-
-        <section id="tab-alldb" class="tab-pane-custom d-none">
-            <div class="card border-secondary">
-                <div class="card-header">
-                    <h5 class="mb-2">All SQLite Tables</h5>
-                    <div id="dbTablesBar" class="d-flex flex-wrap gap-2"></div>
-                </div>
-                <div class="table-responsive">
-                    <table class="table table-dark table-striped table-sm align-middle mb-0">
-                        <thead id="allDbHead"></thead>
-                        <tbody id="allDbBody"></tbody>
-                    </table>
-                </div>
-                <div class="card-footer d-flex align-items-center justify-content-between">
-                    <small id="allDbPageInfo" class="text-secondary"></small>
-                    <div class="btn-group btn-group-sm">
-                        <button class="btn btn-outline-secondary" onclick="changeDbPage(-1)">← Previous</button>
-                        <button class="btn btn-outline-secondary" onclick="changeDbPage(1)">Next →</button>
-                    </div>
                 </div>
             </div>
         </section>

@@ -9,7 +9,6 @@ import (
 	"TheNeonCenturyBot2/config"
 	"TheNeonCenturyBot2/storage"
 	"context"
-	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -53,28 +52,28 @@ func main() {
 	clients := MainAI()
 	NvidiaClient := NvidiaApiClient()
 
-	discord, err2 := discordgo.New("Bot " + token)
-	if err2 != nil {
-		log.Fatal("Error creating Discord session: ", err2)
-	}
-	LoadCogs(discord, db, ai, clients, NvidiaClient)
-
-	err = discord.Open()
-	if err != nil {
-		log.Fatal("Error opening Discord session: ", err)
-	}
-	defer func(discord *discordgo.Session) {
-		err := discord.Close()
+	botCtrl := admin.NewBotController(func() (*discordgo.Session, error) {
+		discord, err := discordgo.New("Bot " + token)
 		if err != nil {
-			log.Fatal("Error closing Discord session: ", err)
+			return nil, err
 		}
-	}(discord)
-	cfg := config.Get()
+		LoadCogs(discord, db, ai, clients, NvidiaClient)
+		if err := discord.Open(); err != nil {
+			return nil, err
+		}
+		cfg := config.Get()
+		_ = discord.UpdateCustomStatus(cfg.CommandPrefix + cfg.CommandHelp)
+		loadSlashCogs(discord, db, clients, ai, NvidiaClient, cfg)
+		return discord, nil
+	})
 
-	err = discord.UpdateCustomStatus(cfg.BotStatusString)
-	Filters.StartAutoUnbaner(db, discord, os.Getenv("PUBLIC_SERVER"))
-	loadSlashCogs(discord, db, clients, ai, NvidiaClient, cfg)
-	fmt.Println("The Neon Century bot is running. Ready to summarize lore")
+	if err := botCtrl.Start(); err != nil {
+		log.Fatal("Error starting bot: ", err)
+	}
+	defer func() { _ = botCtrl.Stop() }()
+
+	Filters.StartAutoUnbaner(db, botCtrl.Session(), os.Getenv("PUBLIC_SERVER"))
+
 	adminAddr := os.Getenv("ADMIN_ADDR")
 	if adminAddr == "" {
 		adminAddr = ":8080"
@@ -83,8 +82,7 @@ func main() {
 	if logFile == "" {
 		logFile = "bot.txt"
 	}
-	config.BackfillUsernames(db, discord)
-	admin.NewServer(db, discord, ":8080", logFile).Start()
+	admin.NewServer(db, botCtrl, adminAddr, logFile).Start()
 	c := make(chan os.Signal, 1)
 	signal.Notify(c, os.Interrupt)
 	<-c

@@ -4,30 +4,27 @@ import (
 	"TheNeonCenturyBot2/config"
 	"TheNeonCenturyBot2/storage"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
-	"os"
 	"strconv"
 
-	"github.com/bwmarrin/discordgo"
 	"gorm.io/gorm"
 )
 
-var indexHTML []byte
-
 type Server struct {
 	db          *gorm.DB
-	discord     *discordgo.Session
+	bot         *BotController
 	auth        *AuthManager
 	addr        string
 	logFilePath string
 }
 
-func NewServer(db *gorm.DB, discord *discordgo.Session, addr, logFilePath string) *Server {
+func NewServer(db *gorm.DB, bot *BotController, addr, logFilePath string) *Server {
 	return &Server{
 		db:          db,
-		discord:     discord,
-		auth:        NewAuthManager(discord),
+		bot:         bot,
+		auth:        NewAuthManager(bot),
 		addr:        addr,
 		logFilePath: logFilePath,
 	}
@@ -49,8 +46,12 @@ func (s *Server) Start() {
 	mux.HandleFunc("POST /api/bot/reload-lore", s.auth.RequireAuth(s.handleReloadLore))
 	mux.HandleFunc("POST /api/bot/sync-commands", s.auth.RequireAuth(s.handleSyncCommands))
 
-	mux.HandleFunc("GET /api/db/users", s.auth.RequireAuth(s.handleGetUsers))
+	mux.HandleFunc("GET /api/bot/status", s.auth.RequireAuth(s.handleBotStatus))
+	mux.HandleFunc("POST /api/bot/start", s.auth.RequireAuth(s.handleBotStart))
+	mux.HandleFunc("POST /api/bot/stop", s.auth.RequireAuth(s.handleBotStop))
+	mux.HandleFunc("POST /api/bot/restart", s.auth.RequireAuth(s.handleBotRestart))
 
+	mux.HandleFunc("GET /api/db/users", s.auth.RequireAuth(s.handleGetUsers))
 	mux.HandleFunc("GET /api/db/channels", s.auth.RequireAuth(s.handleGetChannels))
 
 	mux.HandleFunc("GET /api/logs", s.auth.RequireAuth(s.handleGetLogFile))
@@ -79,6 +80,34 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	writeJson(w, http.StatusOK, map[string]any{"authenticated": true, "user": u})
 }
 
+func (s *Server) handleBotStatus(w http.ResponseWriter, r *http.Request) {
+	writeJson(w, http.StatusOK, s.bot.Status())
+}
+
+func (s *Server) handleBotStart(w http.ResponseWriter, r *http.Request) {
+	if err := s.bot.Start(); err != nil {
+		writeJson(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJson(w, http.StatusOK, s.bot.Status())
+}
+
+func (s *Server) handleBotStop(w http.ResponseWriter, r *http.Request) {
+	if err := s.bot.Stop(); err != nil {
+		writeJson(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJson(w, http.StatusOK, s.bot.Status())
+}
+
+func (s *Server) handleBotRestart(w http.ResponseWriter, r *http.Request) {
+	if err := s.bot.Restart(); err != nil {
+		writeJson(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJson(w, http.StatusOK, s.bot.Status())
+}
+
 func (s *Server) handleGetConfig(w http.ResponseWriter, r *http.Request) {
 	writeJson(w, http.StatusOK, config.Get())
 }
@@ -88,26 +117,27 @@ func (s *Server) handleSaveConfig(w http.ResponseWriter, r *http.Request) {
 
 	var newCfg config.Config
 	if err := json.NewDecoder(r.Body).Decode(&newCfg); err != nil {
-		writeJson(w, http.StatusBadRequest, map[string]any{"error": "Something went wrong" + err.Error()})
+		writeJson(w, http.StatusBadRequest, map[string]any{"error": "Something went wrong: " + err.Error()})
 		return
 	}
 
 	if err := config.Save(newCfg); err != nil {
-		writeJson(w, http.StatusInternalServerError, map[string]any{"error": "Something went wrong" + err.Error()})
+		writeJson(w, http.StatusInternalServerError, map[string]any{"error": "Something went wrong: " + err.Error()})
 		return
 	}
 
 	reloaded := []string{"config.json is saved"}
+	d := s.bot.Session()
 
-	if s.discord != nil && (oldCfg.CommandPrefix != newCfg.CommandPrefix || oldCfg.CommandHelp != newCfg.CommandHelp) {
-		if err := s.discord.UpdateCustomStatus(newCfg.CommandPrefix + newCfg.CommandHelp); err != nil {
+	if d != nil && (oldCfg.CommandPrefix != newCfg.CommandPrefix || oldCfg.CommandHelp != newCfg.CommandHelp) {
+		if err := d.UpdateCustomStatus(newCfg.CommandPrefix + newCfg.CommandHelp); err != nil {
 			log.Println("HotReload status error:", err)
 		} else {
 			reloaded = append(reloaded, "Discord status")
 		}
 	}
 
-	if s.discord != nil && commandsChanged(oldCfg, newCfg) {
+	if d != nil && commandsChanged(oldCfg, newCfg) {
 		if err := s.syncSlashedCommands(newCfg); err != nil {
 			log.Println("Error syncing slashed commands:", err)
 		} else {
@@ -139,8 +169,11 @@ func commandsChanged(a, b config.Config) bool {
 }
 
 func (s *Server) syncSlashedCommands(cfg config.Config) error {
-	devServer := os.Getenv("DEV_SERVER")
-	_, err := s.discord.ApplicationCommandBulkOverwrite(s.discord.State.User.ID, devServer, config.BuildSlashCommands(cfg))
+	d := s.bot.Session()
+	if d == nil {
+		return errors.New("bot is offline")
+	}
+	_, err := d.ApplicationCommandBulkOverwrite(d.State.User.ID, "", config.BuildSlashCommands(cfg))
 	return err
 }
 
@@ -195,7 +228,7 @@ func (s *Server) handleGetLogFile(w http.ResponseWriter, r *http.Request) {
 		writeJson(w, http.StatusOK, map[string]any{
 			"file":  s.logFilePath,
 			"size":  0,
-			"lines": []string{"[Ошибка чтения файла логов: " + err.Error() + "]"},
+			"lines": []string{"[Error reading log file: " + err.Error() + "]"},
 		})
 		return
 	}

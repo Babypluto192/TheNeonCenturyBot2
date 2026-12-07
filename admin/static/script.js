@@ -1,10 +1,6 @@
 let rawConfig = {};
 let logLines = [];
 let cachedUsers = [];
-let currentTable = "";
-let dbOffset = 0;
-let dbTotal = 0;
-const dbLimit = 50;
 
 const FIELD_GROUPS = [
     { title: "General & Discord IDs", keys: ["CommandPrefix", "LogChannelId", "ChannelToDeleteMessages", "OffTopicOnlyRoleID", "DiscordSymbolsLimit", "DocCacheTimeToLive"] },
@@ -62,7 +58,6 @@ function switchTab(name, btn) {
     if (name === "logs") loadLogs();
     if (name === "users") loadUsers();
     if (name === "channels") loadChannels();
-    if (name === "alldb") loadAllTables();
 }
 
 async function logout() {
@@ -74,7 +69,6 @@ async function loadBotStatus() {
     const res = await fetch("/api/bot/status");
     if (!res.ok) return;
     const st = await res.json();
-    document.getElementById("botPowerBar").classList.remove("d-none");
     const badge = document.getElementById("botStatusBadge");
     badge.textContent = st.running ? "ONLINE" : "OFFLINE";
     badge.className = "badge " + (st.running ? "text-bg-success" : "text-bg-danger");
@@ -84,7 +78,7 @@ async function loadBotStatus() {
 async function botPower(action) {
     const res = await fetch("/api/bot/" + action, { method: "POST" });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) return showToast(data.error || "Command failed", true);
+    if (!res.ok) return showToast(data.error || "Bot power endpoint not configured", true);
     showToast("Executed: " + action.toUpperCase());
     loadBotStatus();
 }
@@ -245,53 +239,6 @@ async function loadChannels() {
       <td>${c.IsChannelDev ? '<span class="badge text-bg-info">DEV</span>' : '<span class="badge text-bg-secondary">Public</span>'}</td>
     </tr>
   `).join("");
-}
-
-async function loadAllTables() {
-    const res = await fetch("/api/db/tables");
-    if (!res.ok) {
-        document.getElementById("dbTablesBar").innerHTML = '<span class="text-secondary small">Endpoint /api/db/tables is not added to server.go yet</span>';
-        return;
-    }
-    const tables = await res.json();
-    document.getElementById("dbTablesBar").innerHTML = tables.map(t =>
-        `<button class="btn btn-sm ${t.name === currentTable ? "btn-primary" : "btn-outline-secondary"}" onclick="selectTable('${esc(t.name)}')">${esc(t.name)} <span class="badge text-bg-dark ms-1">${t.count}</span></button>`
-    ).join("");
-    if (!currentTable && tables.length) selectTable(tables[0].name);
-    else if (currentTable) loadTableRows();
-}
-
-function selectTable(name) {
-    currentTable = name;
-    dbOffset = 0;
-    loadAllTables();
-}
-
-function changeDbPage(dir) {
-    const next = dbOffset + dir * dbLimit;
-    if (next < 0 || next >= dbTotal) return;
-    dbOffset = next;
-    loadTableRows();
-}
-
-async function loadTableRows() {
-    if (!currentTable) return;
-    const res = await fetch(`/api/db/table/${encodeURIComponent(currentTable)}?limit=${dbLimit}&offset=${dbOffset}`);
-    if (!res.ok) return;
-    const data = await res.json();
-    dbTotal = data.total || 0;
-
-    document.getElementById("allDbHead").innerHTML =
-        "<tr>" + (data.columns || []).map(c => `<th>${esc(c)}</th>`).join("") + "</tr>";
-
-    document.getElementById("allDbBody").innerHTML =
-        (data.rows || []).map(row =>
-            "<tr>" + row.map(cell => `<td><code>${esc(cell === null ? "NULL" : cell)}</code></td>`).join("") + "</tr>"
-        ).join("");
-
-    const end = Math.min(dbOffset + dbLimit, dbTotal);
-    document.getElementById("allDbPageInfo").textContent =
-        `Table: ${data.table} | ${dbTotal ? dbOffset + 1 : 0}–${end} of ${dbTotal}`;
 }
 
 init();
