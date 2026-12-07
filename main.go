@@ -62,7 +62,7 @@ func main() {
 			return nil, err
 		}
 		cfg := config.Get()
-		_ = discord.UpdateCustomStatus(cfg.CommandPrefix + cfg.CommandHelp)
+		_ = discord.UpdateCustomStatus(cfg.BotStatusString)
 		loadSlashCogs(discord, db, clients, ai, NvidiaClient, cfg)
 		return discord, nil
 	})

@@ -129,7 +129,7 @@ func (s *Server) handleSaveConfig(w http.ResponseWriter, r *http.Request) {
 	reloaded := []string{"config.json is saved"}
 	d := s.bot.Session()
 
-	if d != nil && (oldCfg.CommandPrefix != newCfg.CommandPrefix || oldCfg.CommandHelp != newCfg.CommandHelp) {
+	if d != nil && (oldCfg.CommandPrefix != newCfg.CommandPrefix || oldCfg.CommandHelp != newCfg.CommandHelp || oldCfg.BotStatusString != newCfg.BotStatusString) {
 		if err := d.UpdateCustomStatus(newCfg.BotStatusString); err != nil {
 			log.Println("HotReload status error:", err)
 		} else {
