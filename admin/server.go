@@ -130,7 +130,7 @@ func (s *Server) handleSaveConfig(w http.ResponseWriter, r *http.Request) {
 	d := s.bot.Session()
 
 	if d != nil && (oldCfg.CommandPrefix != newCfg.CommandPrefix || oldCfg.CommandHelp != newCfg.CommandHelp) {
-		if err := d.UpdateCustomStatus(newCfg.CommandPrefix + newCfg.CommandHelp); err != nil {
+		if err := d.UpdateCustomStatus(newCfg.BotStatusString); err != nil {
 			log.Println("HotReload status error:", err)
 		} else {
 			reloaded = append(reloaded, "Discord status")
