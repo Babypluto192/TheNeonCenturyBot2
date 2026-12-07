@@ -4,10 +4,12 @@ import (
 	"TheNeonCenturyBot2/boterrors"
 	"errors"
 	"log"
+	"os"
 	"time"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 type AllowedChannels struct {
@@ -43,7 +45,18 @@ type ReactionRole struct {
 }
 
 func DbStart() *gorm.DB {
-	db, err := gorm.Open(sqlite.Open("storage/bot.db?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"), &gorm.Config{})
+	gormLogger := logger.New(
+		log.New(os.Stdout, "\r\n", log.LstdFlags),
+		logger.Config{
+			SlowThreshold:             time.Second,
+			LogLevel:                  logger.Error,
+			IgnoreRecordNotFoundError: true,
+			Colorful:                  false,
+		},
+	)
+	db, err := gorm.Open(sqlite.Open("storage/bot.db?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"), &gorm.Config{
+		Logger: gormLogger,
+	})
 	if err != nil {
 		log.Fatal("Database error: ", err)
 	}
