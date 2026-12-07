@@ -16,7 +16,6 @@ func ReactionRoleAdd(db *gorm.DB) func(*discordgo.Session, *discordgo.MessageRea
 
 		rr, err := storage.GetReactionRole(db, r.MessageID, r.Emoji.APIName())
 		if err != nil {
-			log.Println(err)
 			return
 		}
 
