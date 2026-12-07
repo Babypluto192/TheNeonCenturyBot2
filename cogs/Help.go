@@ -34,8 +34,8 @@ func Format(cmd *discordgo.ApplicationCommand) string {
 
 func HelpEmbed(d *discordgo.Session, isAdmin bool) *discordgo.MessageEmbed {
 	var userComands, adminComands []string
-
-	for _, cmd := range config.SlashCommands {
+	cfg := config.Get()
+	for _, cmd := range config.BuildSlashCommands(cfg) {
 		command := Format(cmd)
 		if cmd.DefaultMemberPermissions != nil {
 			adminComands = append(adminComands, command)
@@ -62,7 +62,7 @@ func HelpEmbed(d *discordgo.Session, isAdmin bool) *discordgo.MessageEmbed {
 
 	return &discordgo.MessageEmbed{
 		Title:       d.State.User.Username,
-		Description: fmt.Sprintf("Use `/` slash commands or `%s` prefix, if arg is in <> it's required to be filled, if it's in [] it's optional", config.CommandPrefix),
+		Description: fmt.Sprintf("Use `/` slash commands or `%s` prefix, if arg is in <> it's required to be filled, if it's in [] it's optional", cfg.CommandPrefix),
 		Color:       0x5b209a,
 		Fields:      fields,
 		Thumbnail: &discordgo.MessageEmbedThumbnail{
@@ -75,8 +75,8 @@ func Help(d *discordgo.Session, m *discordgo.MessageCreate) {
 	if !Filters.AntiBotFilter(d, m.Author.ID) {
 		return
 	}
-
-	if strings.HasPrefix(m.Content, config.CommandPrefix+config.CommandHelp) {
+	cfg := config.Get()
+	if strings.HasPrefix(m.Content, cfg.CommandPrefix+cfg.CommandHelp) {
 
 		isAdmin := config.IsAdmin(d, m.Author.ID, m.ChannelID)
 		if _, err := d.ChannelMessageSendEmbed(m.ChannelID, HelpEmbed(d, isAdmin)); err == nil {

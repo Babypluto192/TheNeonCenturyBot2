@@ -29,7 +29,8 @@ func UnBanUserSlash(db *gorm.DB) func(*discordgo.Session, *discordgo.Interaction
 		}
 
 		data := i.ApplicationCommandData()
-		if data.Name != config.CommandUnbanUser {
+		cfg := config.Get()
+		if data.Name != cfg.CommandUnbanUser {
 			return
 		}
 
@@ -117,7 +118,7 @@ func UnBanUserSlash(db *gorm.DB) func(*discordgo.Session, *discordgo.Interaction
 		reply(fmt.Sprintf("User <@%s> has been unbanned", targetUser.ID), false)
 
 		logMsg := fmt.Sprintf("%s unbanned user <@%s>", i.Member.User.Username, targetUser.ID)
-		if _, err := d.ChannelMessageSend(config.LogChannelId, logMsg); err != nil {
+		if _, err := d.ChannelMessageSend(cfg.LogChannelId, logMsg); err != nil {
 			log.Println("LogChannelId send error:", err)
 		}
 	}

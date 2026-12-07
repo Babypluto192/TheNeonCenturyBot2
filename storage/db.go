@@ -292,7 +292,7 @@ func GetUserReputation(db *gorm.DB, userId string) (int, error) {
 
 func GetUserBanCount(db *gorm.DB, userId string) (int, error) {
 	var user User
-	if err := db.Select("reputation").First(&user, "user_id = ?", userId).Error; err != nil {
+	if err := db.Select("BanCount").First(&user, "user_id = ?", userId).Error; err != nil {
 		log.Println("GetUserReputation error:", err)
 		return 0, err
 	}

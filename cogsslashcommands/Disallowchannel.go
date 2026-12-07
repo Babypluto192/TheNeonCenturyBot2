@@ -22,8 +22,8 @@ func DisAllowChannelSlash(db *gorm.DB) func(*discordgo.Session, *discordgo.Inter
 		}
 
 		data := i.ApplicationCommandData()
-
-		if data.Name == config.CommandDisallowChannelNew {
+		cfg := config.Get()
+		if data.Name == cfg.CommandDisallowChannelNew {
 
 			if !filters.IsChannelAllowedFilterSlashCommands(db, i.ChannelID, d, i) {
 				return

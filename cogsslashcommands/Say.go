@@ -27,7 +27,9 @@ func SaySlash(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client, nvidi
 		}
 
 		data := i.ApplicationCommandData()
-		if data.Name != config.CommandSpeak {
+
+		cfg := config.Get()
+		if data.Name != cfg.CommandSpeak {
 			return
 		}
 
@@ -83,7 +85,7 @@ func SaySlash(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client, nvidi
 			}
 		}
 
-		if _, err := d.ChannelMessageSendComplex(config.LogChannelId, &discordgo.MessageSend{
+		if _, err := d.ChannelMessageSendComplex(cfg.LogChannelId, &discordgo.MessageSend{
 			Content: i.Member.User.Username + " asks " + question,
 			Components: []discordgo.MessageComponent{
 				discordgo.ActionsRow{
@@ -111,7 +113,7 @@ func SaySlash(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client, nvidi
 			return
 		}
 
-		prompt := config.TNCBotPrompt
+		prompt := cfg.TNCBotPrompt
 		isSuperUser, err3 := storage.IsUserSuper(db, i.Member.User.ID)
 		isAdmin := config.IsAdmin(d, i.Member.User.ID, i.ChannelID)
 		if err3 != nil {
@@ -119,7 +121,7 @@ func SaySlash(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client, nvidi
 			return
 		}
 		if storage.IsDevChannel(db, i.ChannelID) || isSuperUser || isAdmin {
-			prompt = config.TNCBotPromptDevServer
+			prompt = cfg.TNCBotPromptDevServer
 		}
 
 		sendAudio := func() {
@@ -157,7 +159,7 @@ func SaySlash(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client, nvidi
 			return
 		}
 
-		userFilteredQuestion := config.GeminiFitler(ai, config.FilterPrompt, question, doc)
+		userFilteredQuestion := config.GeminiFitler(ai, cfg.FilterPrompt, question, doc)
 
 		if !filters.GeminiFilterErrorSlashCommands(d, userFilteredQuestion, i) {
 			return

@@ -22,8 +22,8 @@ func FilterToggleSlash(db *gorm.DB) func(*discordgo.Session, *discordgo.Interact
 		}
 
 		data := i.ApplicationCommandData()
-
-		if data.Name == config.CommandFilterToggle {
+		cfg := config.Get()
+		if data.Name == cfg.CommandFilterToggle {
 
 			if !filters.IsChannelAllowedFilterSlashCommands(db, i.ChannelID, d, i) {
 				return

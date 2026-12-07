@@ -21,8 +21,8 @@ func SuperUserToggle(db *gorm.DB) func(*discordgo.Session, *discordgo.Interactio
 			return
 		}
 		data := i.ApplicationCommandData()
-
-		if data.Name == config.CommandSuperUserToggle {
+		cfg := config.Get()
+		if data.Name == cfg.CommandSuperUserToggle {
 			if !filters.IsChannelAllowedFilterSlashCommands(db, i.ChannelID, d, i) {
 				return
 			}

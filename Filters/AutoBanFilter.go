@@ -58,8 +58,8 @@ func AutoBanFilter(db *gorm.DB, channelId string, d *discordgo.Session, userId, 
 	if _, err := d.ChannelMessageSend(channelId, "You appear to be attempting to misuse the bot, you have been banned [bye byee](https://klipy.com/gifs/mai-sakurajima-rascal-does-not-dream-of-bunny-girl-senpai-3)"); err != nil {
 		log.Println("AutoBanFilter channel send error:", err)
 	}
-
-	if _, err := d.ChannelMessageSend(config.LogChannelId, fmt.Sprintf("Bot banned user <@%s> for jailbreak attempt (duration: %s)", userId, banDuration)); err != nil {
+	cfg := config.Get()
+	if _, err := d.ChannelMessageSend(cfg.LogChannelId, fmt.Sprintf("Bot banned user <@%s> for jailbreak attempt (duration: %s)", userId, banDuration)); err != nil {
 		log.Println("AutoBanFilter log send error:", err)
 	}
 
@@ -69,17 +69,11 @@ func AutoBanFilter(db *gorm.DB, channelId string, d *discordgo.Session, userId, 
 func GetAutoBanDuration(banCount int) time.Duration {
 	switch banCount {
 	case 0:
-		return 15 * time.Minute
+		return 60 * time.Minute
 	case 1:
-		return 30 * time.Minute
-	case 2:
-		return 2 * time.Hour
-	case 3:
-		return 6 * time.Hour
-	case 4:
 		return 24 * time.Hour
-	case 5:
-		return 7 * 24 * time.Hour
+	case 2:
+		return 24 * 7 * time.Hour
 	default:
 		return 0
 	}

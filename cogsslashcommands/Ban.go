@@ -30,7 +30,8 @@ func BanUserSlash(db *gorm.DB) func(*discordgo.Session, *discordgo.InteractionCr
 		}
 
 		data := i.ApplicationCommandData()
-		if data.Name != config.CommandBanUser {
+		cfg := config.Get()
+		if data.Name != cfg.CommandBanUser {
 			return
 		}
 
@@ -126,7 +127,7 @@ func BanUserSlash(db *gorm.DB) func(*discordgo.Session, *discordgo.InteractionCr
 			reply("Failed to add off topic role to the bot.", true)
 		}
 		logMsg := fmt.Sprintf("%s banned user <@%s> (%s)", i.Member.User.Username, targetUser.ID, durationText)
-		if _, err2 := d.ChannelMessageSend(config.LogChannelId, logMsg); err != nil {
+		if _, err2 := d.ChannelMessageSend(cfg.LogChannelId, logMsg); err != nil {
 			log.Println("LogChannelId send error:", err2)
 		}
 	}

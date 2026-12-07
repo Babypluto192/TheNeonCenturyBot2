@@ -21,8 +21,8 @@ func ReloadLoreSlash(db *gorm.DB) func(d *discordgo.Session, i *discordgo.Intera
 		}
 
 		data := i.ApplicationCommandData()
-
-		if data.Name == config.CommandReloadLore {
+		cfg := config.Get()
+		if data.Name == cfg.CommandReloadLore {
 			if !filters.IsChannelAllowedFilterSlashCommands(db, i.ChannelID, d, i) {
 				return
 			}

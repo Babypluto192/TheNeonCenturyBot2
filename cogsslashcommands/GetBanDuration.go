@@ -23,8 +23,8 @@ func GetUserBanDurationSlashCommands(db *gorm.DB) func(*discordgo.Session, *disc
 		}
 
 		data := i.ApplicationCommandData()
-
-		if data.Name == config.CommandGetUserBanDuration {
+		cfg := config.Get()
+		if data.Name == cfg.CommandGetUserBanDuration {
 			if !filters.IsChannelAllowedFilterSlashCommands(db, i.ChannelID, d, i) {
 				return
 			}

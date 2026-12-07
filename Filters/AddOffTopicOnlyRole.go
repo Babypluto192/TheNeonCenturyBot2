@@ -7,7 +7,8 @@ import (
 )
 
 func AddOffTopicOnlyRole(d *discordgo.Session, GuildID, userId string) error {
-	err := d.GuildMemberRoleAdd(GuildID, userId, config.OffTopicOnlyRoleID)
+	cfg := config.Get()
+	err := d.GuildMemberRoleAdd(GuildID, userId, cfg.OffTopicOnlyRoleID)
 	if err != nil {
 		return err
 	}

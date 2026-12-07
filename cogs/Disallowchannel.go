@@ -16,8 +16,8 @@ func DisAllowChannel(db *gorm.DB) func(d *discordgo.Session, m *discordgo.Messag
 		if m.Author.ID == d.State.User.ID {
 			return
 		}
-
-		if strings.HasPrefix(m.Content, config.CommandPrefix+config.CommandDisallowChannelNew) {
+		cfg := config.Get()
+		if strings.HasPrefix(m.Content, cfg.CommandPrefix+cfg.CommandDisallowChannelNew) {
 			if !Filters.IsAdminFilter(m.ChannelID, d, m.Author.ID) {
 				return
 			}

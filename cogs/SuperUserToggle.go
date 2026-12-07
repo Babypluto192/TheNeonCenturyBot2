@@ -13,8 +13,8 @@ import (
 
 func SuperUserToggle(db *gorm.DB) func(*discordgo.Session, *discordgo.MessageCreate) {
 	return func(d *discordgo.Session, m *discordgo.MessageCreate) {
-
-		if strings.HasPrefix(m.Content, config.CommandPrefix+config.CommandSuperUserToggle) {
+		cfg := config.Get()
+		if strings.HasPrefix(m.Content, cfg.CommandPrefix+cfg.CommandSuperUserToggle) {
 			if !Filters.AntiBotFilter(d, m.Author.ID) {
 				return
 			}

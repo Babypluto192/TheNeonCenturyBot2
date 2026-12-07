@@ -22,8 +22,8 @@ func GetUserBanCountSlashCommands(db *gorm.DB) func(*discordgo.Session, *discord
 		}
 
 		data := i.ApplicationCommandData()
-
-		if data.Name == config.CommandGetUserBanCount {
+		cfg := config.Get()
+		if data.Name == cfg.CommandGetUserBanCount {
 			if !filters.IsChannelAllowedFilterSlashCommands(db, i.ChannelID, d, i) {
 				return
 			}

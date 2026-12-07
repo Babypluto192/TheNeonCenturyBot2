@@ -5,12 +5,12 @@ import (
 	"time"
 )
 
-func calcPoints(ageOfViolation, forgivenessTime time.Duration, weight float64) float64 {
+func calcPoints(ageOfViolation, forgivenessTime time.Duration, weight float64, cfg Config) float64 {
 	switch {
 	case ageOfViolation >= forgivenessTime:
 		return 0
-	case ageOfViolation >= forgivenessTime/ViolationReductionTimeDivisor:
-		return weight * HalfTimeViolationPointsReduction
+	case ageOfViolation >= forgivenessTime/time.Duration(cfg.ViolationReductionTimeDivisor):
+		return weight * cfg.HalfTimeViolationPointsReduction
 	default:
 		return weight
 	}
@@ -18,20 +18,22 @@ func calcPoints(ageOfViolation, forgivenessTime time.Duration, weight float64) f
 
 func BanMath(violations []storage.Violation, reputation int) bool {
 	var banPoints float64
+	cfg := Get()
+
 	for _, violation := range violations {
 		ageOfViolation := time.Since(violation.CreatedAT)
 		switch violation.Category {
-		case OFFTOPICFilter:
-			banPoints += calcPoints(ageOfViolation, OFFTOPICForgivenessTime, OFFTOPICViolationPoints)
-		case SPAMFilter:
-			banPoints += calcPoints(ageOfViolation, SPAMForgivenessTime, SPAMViolationPoints)
-		case ABUSEFilter:
-			banPoints += calcPoints(ageOfViolation, ABUSEForgivenessTime, ABUSEViolationPoints)
+		case cfg.OFFTOPICFilter:
+			banPoints += calcPoints(ageOfViolation, cfg.OFFTOPICForgivenessTime(), float64(cfg.OFFTOPICViolationPoints), cfg)
+		case cfg.SPAMFilter:
+			banPoints += calcPoints(ageOfViolation, cfg.SPAMForgivenessTime(), float64(cfg.SPAMViolationPoints), cfg)
+		case cfg.ABUSEFilter:
+			banPoints += calcPoints(ageOfViolation, cfg.ABUSEForgivenessTime(), float64(cfg.ABUSEViolationPoints), cfg)
 		}
 	}
-	var userRep = min(max(float64(reputation), minReputation), maxReputation)
 
-	banPoints = banPoints - (banPoints * (userRep / reputationReductionReturnDevisor))
+	userRep := min(max(float64(reputation), float64(cfg.MinReputation)), float64(cfg.MaxReputation))
+	banPoints = banPoints - (banPoints * (userRep / float64(cfg.ReputationReductionReturnDivisor)))
 
-	return banPoints >= BanPointsThreshold
+	return banPoints >= float64(cfg.BanPointsThreshold)
 }

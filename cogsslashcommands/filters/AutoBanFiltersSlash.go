@@ -89,8 +89,8 @@ func AutoBanFilterSlashCommands(db *gorm.DB, channelId string, d *discordgo.Sess
 	if _, err := d.ChannelMessageSend(channelId, "You appear to be attempting to misuse the bot, you have been banned [bye byee](https://klipy.com/gifs/mai-sakurajima-rascal-does-not-dream-of-bunny-girl-senpai-3)"); err != nil {
 		log.Println("AutoBanFilter channel send error:", err)
 	}
-
-	if _, err := d.ChannelMessageSend(config.LogChannelId, fmt.Sprintf("Bot banned user <@%s> for jailbreak attempt (duration: %s)", userId, banDuration)); err != nil {
+	cfg := config.Get()
+	if _, err := d.ChannelMessageSend(cfg.LogChannelId, fmt.Sprintf("Bot banned user <@%s> for jailbreak attempt (duration: %s)", userId, banDuration)); err != nil {
 		log.Println("AutoBanFilter log send error:", err)
 	}
 

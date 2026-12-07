@@ -32,8 +32,8 @@ func StartAutoUnbaner(db *gorm.DB, d *discordgo.Session, guildID string) {
 				if err := RemoveOffTopicOnlyRole(d, guildID, u.UserId); err != nil {
 					log.Println("AutoUnbanWorker remove role error:", err)
 				}
-
-				_, _ = d.ChannelMessageSend(config.LogChannelId, "Auto-unbanned user <@"+u.UserId+">")
+				cfg := config.Get()
+				_, _ = d.ChannelMessageSend(cfg.LogChannelId, "Auto-unbanned user <@"+u.UserId+">")
 			}
 		}
 	}()

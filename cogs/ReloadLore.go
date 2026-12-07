@@ -15,8 +15,8 @@ func ReloadLore(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCrea
 		if !Filters.AntiBotFilter(d, m.Author.ID) {
 			return
 		}
-
-		if strings.HasPrefix(m.Content, config.CommandPrefix+config.CommandReloadLore) {
+		cfg := config.Get()
+		if strings.HasPrefix(m.Content, cfg.CommandPrefix+cfg.CommandReloadLore) {
 			if !Filters.IsChannelAllowedFilter(db, m.ChannelID, d) {
 				return
 			}

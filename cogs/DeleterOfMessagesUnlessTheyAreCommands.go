@@ -13,8 +13,8 @@ func DeleteMessageUnlessItsCommand(d *discordgo.Session, m *discordgo.MessageCre
 	if !Filters.AntiBotFilter(d, m.Author.ID) {
 		return
 	}
-
-	if m.ChannelID != config.ChannelToDeleteMessages {
+	cfg := config.Get()
+	if m.ChannelID != cfg.ChannelToDeleteMessages {
 		return
 	}
 
@@ -22,8 +22,8 @@ func DeleteMessageUnlessItsCommand(d *discordgo.Session, m *discordgo.MessageCre
 		return
 	}
 
-	for _, command := range config.SlashCommands {
-		if strings.HasPrefix(m.Content, config.CommandPrefix+command.Name) {
+	for _, command := range config.BuildSlashCommands(cfg) {
+		if strings.HasPrefix(m.Content, cfg.CommandPrefix+command.Name) {
 			return
 		}
 	}

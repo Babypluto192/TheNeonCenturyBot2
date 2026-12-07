@@ -36,8 +36,8 @@ func UnBanUser(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCreat
 		if m.Author.ID == d.State.User.ID {
 			return
 		}
-
-		if strings.HasPrefix(m.Content, config.CommandPrefix+config.CommandUnbanUser) {
+		cfg := config.Get()
+		if strings.HasPrefix(m.Content, cfg.CommandPrefix+cfg.CommandUnbanUser) {
 			args := strings.Fields(m.Content)
 			if len(args) < 2 {
 				_, err := d.ChannelMessageSend(m.ChannelID, "Wrong number of arguments use >unban userid or >unban @UserPing")
@@ -148,7 +148,7 @@ func UnBanUser(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCreat
 				log.Println(err)
 				return
 			}
-			_, err = d.ChannelMessageSend(config.LogChannelId, m.Author.Username+" unbanned user "+"<@"+targetID+">")
+			_, err = d.ChannelMessageSend(cfg.LogChannelId, m.Author.Username+" unbanned user "+"<@"+targetID+">")
 			if err != nil {
 				log.Println(err)
 				return

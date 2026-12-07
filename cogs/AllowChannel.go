@@ -16,8 +16,8 @@ func AllowChannel(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCr
 		if !Filters.AntiBotFilter(d, m.Author.ID) {
 			return
 		}
-
-		if strings.HasPrefix(m.Content, config.CommandPrefix+config.CommandAllowChannelNew) {
+		cfg := config.Get()
+		if strings.HasPrefix(m.Content, cfg.CommandPrefix+cfg.CommandAllowChannelNew) {
 			if !Filters.IsAdminFilter(m.ChannelID, d, m.Author.ID) {
 				return
 			}

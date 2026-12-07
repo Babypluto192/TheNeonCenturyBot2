@@ -6,8 +6,6 @@ import (
 	"time"
 )
 
-const docCacheTTL = 5 * time.Minute
-
 var (
 	docMu        sync.RWMutex
 	cachedDoc    string
@@ -15,22 +13,24 @@ var (
 )
 
 func GetCachedDocument() (string, error) {
-	log.Print("GettingCachedDocument")
+	ttl := time.Duration(Get().DocCacheTimeToLive) * time.Minute
+
 	docMu.RLock()
-	if cachedDoc != "" && time.Since(lastCachedAt) < docCacheTTL {
+	if cachedDoc != "" && time.Since(lastCachedAt) < ttl {
 		doc := cachedDoc
 		docMu.RUnlock()
 		return doc, nil
 	}
-
 	docMu.RUnlock()
+
 	docMu.Lock()
 	defer docMu.Unlock()
 
-	if cachedDoc != "" && time.Since(lastCachedAt) < docCacheTTL {
+	if cachedDoc != "" && time.Since(lastCachedAt) < ttl {
 		return cachedDoc, nil
 	}
 
+	log.Print("Loading document into cache...")
 	doc, err := LoadDocument()
 	if err != nil {
 		return "", err
@@ -43,6 +43,7 @@ func GetCachedDocument() (string, error) {
 
 func ResetDocumentCache() {
 	docMu.Lock()
+	cachedDoc = ""
 	lastCachedAt = time.Time{}
 	docMu.Unlock()
 }

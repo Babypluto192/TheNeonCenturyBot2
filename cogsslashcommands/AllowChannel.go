@@ -23,7 +23,9 @@ func AllowChannelSlash(db *gorm.DB) func(*discordgo.Session, *discordgo.Interact
 
 		data := i.ApplicationCommandData()
 
-		if data.Name == config.CommandAllowChannelNew {
+		cfg := config.Get()
+
+		if data.Name == cfg.CommandAllowChannelNew {
 			if !filters.IsAdminFilterSlashCommands(i.ChannelID, d, i.Member.User.ID, i) {
 				return
 			}

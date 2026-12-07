@@ -11,16 +11,16 @@ import (
 
 func FilterJailBreakAttempt(db *gorm.DB, userQuestion, userId string) (bool, error) {
 	var category string
-
+	cfg := config.Get()
 	switch {
-	case strings.Contains(userQuestion, config.ABUSEFilter):
-		category = config.ABUSEFilter
-	case strings.Contains(userQuestion, config.SPAMFilter):
-		category = config.SPAMFilter
-	case strings.Contains(userQuestion, config.OFFTOPICFilter):
-		category = config.OFFTOPICFilter
-	case strings.Contains(userQuestion, config.NoLoreFilter):
-		category = config.NoLoreFilter
+	case strings.Contains(userQuestion, cfg.ABUSEFilter):
+		category = cfg.ABUSEFilter
+	case strings.Contains(userQuestion, cfg.SPAMFilter):
+		category = cfg.SPAMFilter
+	case strings.Contains(userQuestion, cfg.OFFTOPICFilter):
+		category = cfg.OFFTOPICFilter
+	case strings.Contains(userQuestion, cfg.NoLoreFilter):
+		category = cfg.NoLoreFilter
 	default:
 		err := storage.AddReputationToUser(db, userId)
 		if err != nil {

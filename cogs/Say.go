@@ -22,8 +22,8 @@ func Say(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client, nvidiaAPiC
 		if !Filters.AntiBotFilter(d, m.Author.ID) {
 			return
 		}
-
-		cmd := config.CommandPrefix + config.CommandSpeak
+		cfg := config.Get()
+		cmd := cfg.CommandPrefix + cfg.CommandSpeak
 		if !strings.HasPrefix(m.Content, cmd) {
 			return
 		}
@@ -55,7 +55,7 @@ func Say(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client, nvidiaAPiC
 			return
 		}
 
-		_, err2 := d.ChannelMessageSendComplex(config.LogChannelId, &discordgo.MessageSend{
+		_, err2 := d.ChannelMessageSendComplex(cfg.LogChannelId, &discordgo.MessageSend{
 			Content: m.Author.Username + " asks " + question,
 			Components: []discordgo.MessageComponent{
 				discordgo.ActionsRow{
@@ -88,7 +88,7 @@ func Say(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client, nvidiaAPiC
 			log.Println(err)
 			return
 		}
-		prompt := config.TNCBotPrompt
+		prompt := cfg.TNCBotPrompt
 		isSuperUser, err3 := storage.IsUserSuper(db, m.Author.ID)
 		isAdmin := config.IsAdmin(d, m.Author.ID, m.ChannelID)
 		if err3 != nil {
@@ -97,7 +97,7 @@ func Say(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client, nvidiaAPiC
 		}
 
 		if storage.IsDevChannel(db, m.ChannelID) || isSuperUser || isAdmin {
-			prompt = config.TNCBotPromptDevServer
+			prompt = cfg.TNCBotPromptDevServer
 		}
 
 		if !storage.IsChanelFiltered(db, m.ChannelID) || isSuperUser || isAdmin {
@@ -125,7 +125,7 @@ func Say(db *gorm.DB, ai *genai.Client, clients []*openrouter.Client, nvidiaAPiC
 			return
 		}
 
-		userFilteredQuestion := config.GeminiFitler(ai, config.FilterPrompt, question, doc)
+		userFilteredQuestion := config.GeminiFitler(ai, cfg.FilterPrompt, question, doc)
 		if strings.Contains(userFilteredQuestion, "NO_LORE") {
 			_, err4 := d.ChannelMessageSend(m.ChannelID, "Country you ask lore for currently is not mentioned in the lore. Please contact developers if you think this should be fixed")
 			if err4 != nil {

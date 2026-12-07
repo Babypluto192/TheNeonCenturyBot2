@@ -19,8 +19,8 @@ func BanUser(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCreate)
 		if !Filters.AntiBotFilter(d, m.Author.ID) {
 			return
 		}
-
-		if strings.HasPrefix(m.Content, config.CommandPrefix+config.CommandBanUser) {
+		cfg := config.Get()
+		if strings.HasPrefix(m.Content, cfg.CommandPrefix+cfg.CommandBanUser) {
 			args := strings.Fields(m.Content)
 			if len(args) < 2 {
 				d.ChannelMessageSend(m.ChannelID, "Wrong number of arguments use >ban userid or >ban @UserPing")
@@ -98,7 +98,7 @@ func BanUser(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCreate)
 				log.Println(err)
 				return
 			}
-			_, err = d.ChannelMessageSend(config.LogChannelId, m.Author.Username+" banned user"+"<@"+targetID+">")
+			_, err = d.ChannelMessageSend(cfg.LogChannelId, m.Author.Username+" banned user"+"<@"+targetID+">")
 			if err != nil {
 				log.Println(err)
 				return

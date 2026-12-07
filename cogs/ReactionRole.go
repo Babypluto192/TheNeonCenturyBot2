@@ -36,7 +36,6 @@ func ReactionRoleRemove(db *gorm.DB) func(*discordgo.Session, *discordgo.Message
 		}
 		rr, err := storage.GetReactionRole(db, r.MessageID, r.Emoji.APIName())
 		if err != nil {
-			log.Println(err)
 			return
 		}
 		err = d.GuildMemberRoleRemove(r.GuildID, r.UserID, rr.RoleId)

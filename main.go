@@ -2,6 +2,7 @@ package main
 
 import (
 	"TheNeonCenturyBot2/Filters"
+	"TheNeonCenturyBot2/admin"
 	"TheNeonCenturyBot2/buttons"
 	"TheNeonCenturyBot2/cogs"
 	"TheNeonCenturyBot2/cogsslashcommands"
@@ -32,6 +33,11 @@ func main() {
 	if err := godotenv.Load(); err != nil {
 		log.Fatal("Error loading .env file")
 	}
+	err3 := config.Load("config/config.json")
+	if err3 != nil {
+		log.Fatal("Error loading config: ", err3)
+		return
+	}
 	db := storage.DbStart()
 
 	token := os.Getenv("BOT_TOKEN")
@@ -47,9 +53,9 @@ func main() {
 	clients := MainAI()
 	NvidiaClient := NvidiaApiClient()
 
-	discord, err := discordgo.New("Bot " + token)
-	if err != nil {
-		log.Fatal("Error creating Discord session: ", err)
+	discord, err2 := discordgo.New("Bot " + token)
+	if err2 != nil {
+		log.Fatal("Error creating Discord session: ", err2)
 	}
 	LoadCogs(discord, db, ai, clients, NvidiaClient)
 
@@ -63,11 +69,21 @@ func main() {
 			log.Fatal("Error closing Discord session: ", err)
 		}
 	}(discord)
+	cfg := config.Get()
 
-	err = discord.UpdateCustomStatus(config.CommandPrefix + "help")
+	err = discord.UpdateCustomStatus(cfg.BotStatusString)
 	Filters.StartAutoUnbaner(db, discord, os.Getenv("PUBLIC_SERVER"))
-	loadSlashCogs(discord, db, clients, ai, NvidiaClient)
+	loadSlashCogs(discord, db, clients, ai, NvidiaClient, cfg)
 	fmt.Println("The Neon Century bot is running. Ready to summarize lore")
+	adminAddr := os.Getenv("ADMIN_ADDR")
+	if adminAddr == "" {
+		adminAddr = ":8080"
+	}
+	logFile := os.Getenv("LOG_FILE_PATH")
+	if logFile == "" {
+		logFile = "bot.txt"
+	}
+	admin.NewServer(db, discord, ":8080", logFile).Start()
 	c := make(chan os.Signal, 1)
 	signal.Notify(c, os.Interrupt)
 	<-c
@@ -116,10 +132,10 @@ func LoadCogs(discord *discordgo.Session, db *gorm.DB, ai *genai.Client, clients
 	log.Println("Loaded Cogs")
 }
 
-func loadSlashCogs(discord *discordgo.Session, db *gorm.DB, clients []*openrouter.Client, ai *genai.Client, nvidiaClient *openai.Client) {
+func loadSlashCogs(discord *discordgo.Session, db *gorm.DB, clients []*openrouter.Client, ai *genai.Client, nvidiaClient *openai.Client, cfg config.Config) {
 	devServer := os.Getenv("DEV_SERVER")
 
-	_, err := discord.ApplicationCommandBulkOverwrite(discord.State.User.ID, devServer, config.SlashCommands)
+	_, err := discord.ApplicationCommandBulkOverwrite(discord.State.User.ID, devServer, config.BuildSlashCommands(cfg))
 	if err != nil {
 		log.Fatalf("Cannot register slash commands: %v", err)
 	}

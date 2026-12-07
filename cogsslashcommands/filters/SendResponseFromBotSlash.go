@@ -18,8 +18,8 @@ func SendResponseFromBotSlash(response string, i *discordgo.InteractionCreate, d
 		}
 		return
 	}
-
-	limit := config.DiscordSymbolsLimit
+	cfg := config.Get()
+	limit := cfg.DiscordSymbolsLimit
 	responseMessage := []rune(response)
 	for start := 0; start < len(responseMessage); start += limit {
 		end := min(start+limit, len(responseMessage))

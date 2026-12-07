@@ -16,8 +16,8 @@ func GetUserReputation(db *gorm.DB) func(*discordgo.Session, *discordgo.MessageC
 		if !Filters.AntiBotFilter(d, m.Author.ID) {
 			return
 		}
-
-		if strings.HasPrefix(m.Content, config.CommandPrefix+config.CommandGetUserReputation) {
+		cfg := config.Get()
+		if strings.HasPrefix(m.Content, cfg.CommandPrefix+cfg.CommandGetUserReputation) {
 
 			if !Filters.IsChannelAllowedFilter(db, m.ChannelID, d) {
 				return

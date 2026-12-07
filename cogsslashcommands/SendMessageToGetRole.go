@@ -24,8 +24,8 @@ func SendMessageToGetRole(db *gorm.DB) func(*discordgo.Session, *discordgo.Inter
 		}
 
 		data := i.ApplicationCommandData()
-
-		if data.Name == config.CommandSendGetRoleMessage {
+		cfg := config.Get()
+		if data.Name == cfg.CommandSendGetRoleMessage {
 
 			if !filters.IsChannelAllowedFilterSlashCommands(db, i.ChannelID, d, i) {
 				return

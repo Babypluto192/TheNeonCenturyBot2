@@ -19,8 +19,8 @@ func HelpSlash(d *discordgo.Session, i *discordgo.InteractionCreate) {
 	}
 
 	data := i.ApplicationCommandData()
-
-	if data.Name == config.CommandHelp {
+	cfg := config.Get()
+	if data.Name == cfg.CommandHelp {
 		isAdmin := config.IsAdmin(d, i.Member.User.ID, i.ChannelID)
 		err := d.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 			Type: discordgo.InteractionResponseChannelMessageWithSource,

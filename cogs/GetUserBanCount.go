@@ -16,8 +16,8 @@ func GetUserBanCount(db *gorm.DB) func(*discordgo.Session, *discordgo.MessageCre
 		if !Filters.AntiBotFilter(d, m.Author.ID) {
 			return
 		}
-
-		if strings.HasPrefix(m.Content, config.CommandPrefix+config.CommandGetUserBanCount) {
+		cfg := config.Get()
+		if strings.HasPrefix(m.Content, cfg.CommandPrefix+cfg.CommandGetUserBanCount) {
 
 			if !Filters.IsChannelAllowedFilter(db, m.ChannelID, d) {
 				return

@@ -13,8 +13,8 @@ import (
 
 func FilterToggle(db *gorm.DB) func(*discordgo.Session, *discordgo.MessageCreate) {
 	return func(d *discordgo.Session, m *discordgo.MessageCreate) {
-
-		if strings.HasPrefix(m.Content, config.CommandPrefix+config.CommandFilterToggle) {
+		cfg := config.Get()
+		if strings.HasPrefix(m.Content, cfg.CommandPrefix+cfg.CommandFilterToggle) {
 			if !Filters.AntiBotFilter(d, m.Author.ID) {
 				return
 			}

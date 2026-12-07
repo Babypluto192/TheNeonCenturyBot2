@@ -22,8 +22,8 @@ func GetUserReputationSlashCommands(db *gorm.DB) func(*discordgo.Session, *disco
 		}
 
 		data := i.ApplicationCommandData()
-
-		if data.Name == config.CommandGetUserReputation {
+		cfg := config.Get()
+		if data.Name == cfg.CommandGetUserReputation {
 			if !filters.IsChannelAllowedFilterSlashCommands(db, i.ChannelID, d, i) {
 				return
 			}

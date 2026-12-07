@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>The Neon Century — Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+    <script src="script.js" defer></script>
+    <style>
+        body { background-color: #141518; }
+        .btn-discord { background-color: #5865F2; border-color: #5865F2; color: #fff; }
+        .btn-discord:hover { background-color: #4752C4; border-color: #4752C4; color: #fff; }
+        .log-terminal {
+            background-color: #0b0c0e;
+            color: #d7dce2;
+            font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+            font-size: 0.82rem;
+            line-height: 1.45;
+            height: 66vh;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        textarea.prompt-area {
+            font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+            font-size: 0.84rem;
+            min-height: 170px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="LoginView" class="d-none min-vh-100 d-flex align-items-center justify-content-center p-3">
+    <div class="card border-secondary shadow-lg text-center p-4" style="max-width: 420px; width: 100%;">
+        <div class="card-body">
+            <h2 class="fw-bold mb-2">The Neon Century</h2>
+            <p class="text-secondary mb-4">Sign in with Discord to access the bot admin panel.</p>
+            <a href="/auth/login" class="btn btn-discord btn-lg w-100 fw-semibold">
+                Login with Discord
+            </a>
+        </div>
+    </div>
+</div>
+
+<div id="AppView" class="d-none">
+    <nav class="navbar navbar-expand-lg bg-body-tertiary border-bottom border-secondary sticky-top px-3">
+        <div class="container-fluid">
+            <span class="navbar-brand fw-bold me-4">TNC BOT ADMIN</span>
+
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navContent">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse" id="navContent">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-1">
+                    <li class="nav-item">
+                        <button class="nav-link active" onclick="switchTab('config', this)">Settings</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" onclick="switchTab('logs', this)">Logs (.txt)</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" onclick="switchTab('users', this)">Users</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" onclick="switchTab('channels', this)">Channels</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" onclick="switchTab('alldb', this)">All DB</button>
+                    </li>
+                </ul>
+
+                <div id="botPowerBar" class="d-none d-flex align-items-center gap-2 me-4">
+                    <span id="botStatusBadge" class="badge text-bg-secondary">...</span>
+                    <small id="botUptime" class="text-secondary"></small>
+                    <div class="btn-group btn-group-sm">
+                        <button class="btn btn-outline-success" onclick="botPower('start')">Start</button>
+                        <button class="btn btn-outline-warning" onclick="botPower('restart')">Restart</button>
+                        <button class="btn btn-outline-danger" onclick="botPower('stop')">Stop</button>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    <img id="userAvatar" src="" alt="" class="rounded-circle border border-secondary" width="34" height="34" />
+                    <span id="userName" class="fw-semibold me-2"></span>
+                    <button onclick="logout()" class="btn btn-outline-danger btn-sm">Logout</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container-xl py-4">
+
+        <section id="tab-config" class="tab-pane-custom">
+            <div class="d-flex flex-wrap gap-2 mb-4">
+                <button class="btn btn-success fw-semibold" onclick="saveConfig()">Save & Apply (Hot Reload)</button>
+                <button class="btn btn-outline-info" onclick="reloadLore()">Reload Lore Cache</button>
+                <button class="btn btn-outline-light" onclick="syncCommands()">Sync Slash Commands</button>
+            </div>
+            <div id="configContainer" class="d-flex flex-column gap-3"></div>
+        </section>
+
+        <section id="tab-logs" class="tab-pane-custom d-none">
+            <div class="card border-secondary">
+                <div class="card-header d-flex flex-wrap align-items-center gap-2 justify-content-between">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <input id="logFilter" class="form-control form-control-sm" style="width: 240px;" placeholder="Search logs..." oninput="renderLogs()" />
+                        <select id="logLinesCount" class="form-select form-select-sm" style="width: auto;" onchange="loadLogs()">
+                            <option value="200">Last 200 lines</option>
+                            <option value="500" selected>Last 500 lines</option>
+                            <option value="2000">Last 2000 lines</option>
+                        </select>
+                        <div class="form-check form-switch ms-2 mb-0">
+                            <input class="form-check-input" type="checkbox" id="autoScroll" checked />
+                            <label class="form-check-label small" for="autoScroll">Auto-scroll</label>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <small id="logFileMeta" class="text-secondary"></small>
+                        <button class="btn btn-outline-secondary btn-sm" onclick="loadLogs()">Refresh</button>
+                        <a href="/api/logs/download" class="btn btn-outline-primary btn-sm">Download .txt</a>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <pre id="logsBox" class="log-terminal p-3 mb-0">Loading logs...</pre>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-users" class="tab-pane-custom d-none">
+            <div class="card border-secondary">
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h5 class="mb-0">Bot Users</h5>
+                    <div class="d-flex gap-2">
+                        <input id="userSearch" class="form-control form-control-sm" style="width: 220px;" placeholder="Search by User ID..." oninput="renderUsers()" />
+                        <button class="btn btn-outline-secondary btn-sm" onclick="loadUsers()">Refresh</button>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th>User ID</th>
+                            <th>Status</th>
+                            <th>Roles</th>
+                            <th>Reputation</th>
+                            <th>Bans</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody id="usersBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-channels" class="tab-pane-custom d-none">
+            <div class="card border-secondary">
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h5 class="mb-0">Allowed Channels</h5>
+                    <div class="d-flex gap-2">
+                        <input id="newChannelId" class="form-control form-control-sm" style="width: 240px;" placeholder="Channel ID" />
+                        <button class="btn btn-primary btn-sm" onclick="channelAction(document.getElementById('newChannelId').value, 'add')">Add</button>
+                        <button class="btn btn-outline-secondary btn-sm" onclick="loadChannels()">Refresh</button>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th>Channel ID</th>
+                            <th>AI Filter</th>
+                            <th>Dev Mode</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody id="channelsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-alldb" class="tab-pane-custom d-none">
+            <div class="card border-secondary">
+                <div class="card-header">
+                    <h5 class="mb-2">All SQLite Tables</h5>
+                    <div id="dbTablesBar" class="d-flex flex-wrap gap-2"></div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-dark table-striped table-sm align-middle mb-0">
+                        <thead id="allDbHead"></thead>
+                        <tbody id="allDbBody"></tbody>
+                    </table>
+                </div>
+                <div class="card-footer d-flex align-items-center justify-content-between">
+                    <small id="allDbPageInfo" class="text-secondary"></small>
+                    <div class="btn-group btn-group-sm">
+                        <button class="btn btn-outline-secondary" onclick="changeDbPage(-1)">← Previous</button>
+                        <button class="btn btn-outline-secondary" onclick="changeDbPage(1)">Next →</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+</div>
+
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div id="liveToast" class="toast align-items-center border-0" role="alert">
+        <div class="d-flex">
+            <div id="toastBody" class="toast-body fw-semibold"></div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

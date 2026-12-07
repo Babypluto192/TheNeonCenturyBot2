@@ -23,14 +23,15 @@ func GenerateResponse(guildId, question string, clients []*openrouter.Client, pr
 		log.Println("nvidia client is nil")
 		return "Something went wrong, Sorry!"
 	}
+	cfg := Get()
 	doc, err := LoadDocument()
 	if err != nil {
 		return "Something went wrong, Sorry!"
 	}
 
 	req := openai.ChatCompletionRequest{
-		Model:       firstModel,
-		Temperature: 0.2,
+		Model:       cfg.FirstModel,
+		Temperature: cfg.AiTemperature,
 		Messages: []openai.ChatCompletionMessage{
 			{
 				Role:    openai.ChatMessageRoleSystem,

@@ -16,8 +16,8 @@ func PardonUser(db *gorm.DB) func(d *discordgo.Session, m *discordgo.MessageCrea
 		if m.Author.ID == d.State.User.ID {
 			return
 		}
-
-		if strings.HasPrefix(m.Content, config.CommandPrefix+config.CommandPardonUser) {
+		cfg := config.Get()
+		if strings.HasPrefix(m.Content, cfg.CommandPrefix+cfg.CommandPardonUser) {
 			args := strings.Fields(m.Content)
 			if len(args) < 2 {
 				_, err := d.ChannelMessageSend(m.ChannelID, "Wrong number of arguments use >pardon_user userid or >pardon_user @UserPing")

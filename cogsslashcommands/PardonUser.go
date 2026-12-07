@@ -22,8 +22,8 @@ func PardonUserSlash(db *gorm.DB) func(*discordgo.Session, *discordgo.Interactio
 		}
 
 		data := i.ApplicationCommandData()
-
-		if data.Name == config.CommandPardonUser {
+		cfg := config.Get()
+		if data.Name == cfg.CommandPardonUser {
 			if !filters.IsChannelAllowedFilterSlashCommands(db, i.ChannelID, d, i) {
 				return
 			}

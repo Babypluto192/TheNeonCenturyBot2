@@ -16,8 +16,8 @@ func GetUserBanDuration(db *gorm.DB) func(*discordgo.Session, *discordgo.Message
 		if !Filters.AntiBotFilter(d, m.Author.ID) {
 			return
 		}
-
-		if strings.HasPrefix(m.Content, config.CommandPrefix+config.CommandGetUserBanDuration) {
+		cfg := config.Get()
+		if strings.HasPrefix(m.Content, cfg.CommandPrefix+cfg.CommandGetUserBanDuration) {
 
 			if !Filters.IsChannelAllowedFilter(db, m.ChannelID, d) {
 				return
