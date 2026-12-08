@@ -43,7 +43,7 @@ func GenerateResponse(guildId, question string, clients []*openrouter.Client, pr
 			},
 		},
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
 
 	resp, err2 := nvidiaClient.CreateChatCompletion(ctx, req)
